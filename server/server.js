@@ -313,6 +313,23 @@ function createApp(opts = {}) {
     if (!Number.isInteger(year) || year < 2000 || year > 2100) throw bad('학년도가 올바르지 않습니다.');
     return { taskId, year };
   }
+  const MAX_VERSIONS = 100;
+  const byName = (v) => str(v, '이름', 0, 30);
+  /** The record as it is now, kept so that any later change can be undone. */
+  function snapshot(r, by, extra = {}) {
+    return { rev: r.rev, at: r.updatedAt, by, owner: r.owner, handoff: r.handoff, done: r.done, steps: JSON.parse(JSON.stringify(r.steps)), ...extra };
+  }
+  function addVersion(r, by, extra) {
+    if (!Array.isArray(r.versions)) r.versions = [];
+    r.versions.push(snapshot(r, by, extra));
+    if (r.versions.length > MAX_VERSIONS) r.versions.splice(0, r.versions.length - MAX_VERSIONS);
+  }
+  /** Records saved before versions were kept start their history with the state they had. */
+  function ensureVersions(r) {
+    if (!Array.isArray(r.versions) || !r.versions.length) r.versions = [snapshot(r, '', { before: true })];
+    if (!Array.isArray(r.trash)) r.trash = [];
+  }
+  const filePath = (r, f) => path.join(uploadDir, r.id, f.id + path.extname(f.name).toLowerCase());
   function existingRecord(mt) {
     const { taskId, year } = recordKey(mt);
     const r = findRecord(taskId, year);
@@ -429,17 +446,21 @@ function createApp(opts = {}) {
       if (r) {
         // Two teachers editing the same record: the second save is refused instead of silently overwriting.
         if (b.rev !== r.rev) throw new HttpError(409, '다른 분이 먼저 이 기록을 고쳤습니다. 화면을 새로 고친 뒤 다시 적어 주세요.');
+        ensureVersions(r);
         Object.assign(r, fields, { rev: r.rev + 1, updatedAt: now() });
       } else {
-        r = { id: newId('r'), taskId, year, rev: 1, ...fields, files: [], createdAt: now(), updatedAt: now() };
+        r = { id: newId('r'), taskId, year, rev: 1, ...fields, files: [], trash: [], versions: [], createdAt: now(), updatedAt: now() };
         store.records.push(r);
       }
+      addVersion(r, byName(b.by));
       save();
       return send(res, 200, { record: viewRecord(r) });
     }
     if ((mt = p.match(/^\/api\/records\/([\w-]+)\/(\d{4})\/files$/)) && m === 'POST') {
       const r = existingRecord(mt);
+      ensureVersions(r);
       const name = cleanFileName(url.searchParams.get('name'));
+      const by = byName(url.searchParams.get('by') || '');
       if (r.files.length >= 30) throw bad('파일은 한 기록에 30개까지 올릴 수 있습니다.');
       const id = newId('f');
       const dir = path.join(uploadDir, r.id);
@@ -448,17 +469,56 @@ function createApp(opts = {}) {
       r.files.push({ id, name, size, at: now() });
       r.rev += 1;
       r.updatedAt = now();
+      addVersion(r, by, { file: { action: 'add', id, name } });
       save();
       return send(res, 201, { record: viewRecord(r) });
     }
     if ((mt = p.match(/^\/api\/records\/([\w-]+)\/(\d{4})\/files\/([\w-]+)$/)) && m === 'DELETE') {
       const r = existingRecord(mt);
+      ensureVersions(r);
       const f = r.files.find((x) => x.id === mt[3]);
       if (!f) throw new HttpError(404, '파일을 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
-      fs.rmSync(path.join(uploadDir, r.id, f.id + path.extname(f.name).toLowerCase()), { force: true });
+      // The file stays on disk in the record's trash, so a deletion can be undone.
       r.files = r.files.filter((x) => x !== f);
+      r.trash.push({ ...f, deletedAt: now() });
+      if (r.trash.length > 30) for (const old of r.trash.splice(0, r.trash.length - 30)) fs.rmSync(filePath(r, old), { force: true });
       r.rev += 1;
       r.updatedAt = now();
+      addVersion(r, byName(url.searchParams.get('by') || ''), { file: { action: 'delete', id: f.id, name: f.name } });
+      save();
+      return send(res, 200, { record: viewRecord(r) });
+    }
+    if ((mt = p.match(/^\/api\/records\/([\w-]+)\/(\d{4})\/files\/([\w-]+)\/restore$/)) && m === 'POST') {
+      const r = existingRecord(mt);
+      ensureVersions(r);
+      const b = await body(req);
+      const f = r.trash.find((x) => x.id === mt[3]);
+      if (!f || !fs.existsSync(filePath(r, f))) throw new HttpError(404, '되살릴 파일이 없습니다. 화면을 새로 고쳐 주세요.');
+      if (r.files.length >= 30) throw bad('파일은 한 기록에 30개까지 올릴 수 있습니다.');
+      r.trash = r.trash.filter((x) => x !== f);
+      const { deletedAt, ...kept } = f;
+      r.files.push(kept);
+      r.rev += 1;
+      r.updatedAt = now();
+      addVersion(r, byName(b.by), { file: { action: 'restore', id: f.id, name: f.name } });
+      save();
+      return send(res, 200, { record: viewRecord(r) });
+    }
+    if ((mt = p.match(/^\/api\/records\/([\w-]+)\/(\d{4})\/history$/)) && m === 'GET') {
+      const r = existingRecord(mt);
+      const versions = (Array.isArray(r.versions) && r.versions.length ? r.versions : [snapshot(r, '', { before: true })]).slice().reverse();
+      const trash = (r.trash || []).map((f) => ({ id: f.id, name: f.name, size: f.size, deletedAt: f.deletedAt }));
+      return send(res, 200, { versions, trash });
+    }
+    if ((mt = p.match(/^\/api\/records\/([\w-]+)\/(\d{4})\/restore$/)) && m === 'POST') {
+      const r = existingRecord(mt);
+      ensureVersions(r);
+      const b = await body(req);
+      if (b.rev !== r.rev) throw new HttpError(409, '다른 분이 먼저 이 기록을 고쳤습니다. 화면을 새로 고친 뒤 다시 해 주세요.');
+      const v = r.versions.find((x) => x.rev === b.to);
+      if (!v) throw new HttpError(404, '되돌릴 기록을 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
+      Object.assign(r, validateRecord(v), { rev: r.rev + 1, updatedAt: now() });
+      addVersion(r, byName(b.by), { restoredFrom: v.rev });
       save();
       return send(res, 200, { record: viewRecord(r) });
     }
@@ -466,7 +526,7 @@ function createApp(opts = {}) {
       for (const r of store.records) {
         const f = r.files.find((x) => x.id === mt[1]);
         if (!f) continue;
-        const full = path.join(uploadDir, r.id, f.id + path.extname(f.name).toLowerCase());
+        const full = filePath(r, f);
         let st;
         try {
           st = fs.statSync(full);
@@ -570,7 +630,7 @@ function createApp(opts = {}) {
     }
 
     const known = ['/api/config', '/api/tasks', '/api/proposals', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/proposals', '/api/records'];
-    if (known.includes(p) || /^\/api\/(admin\/)?proposals\/[\w-]+\/(vote|decision)$/.test(p) || /^\/api\/(admin\/)?records\/[\w-]+\/\d{4}(\/files(\/[\w-]+)?)?$/.test(p) || /^\/api\/files\/[\w-]+$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
+    if (known.includes(p) || /^\/api\/(admin\/)?proposals\/[\w-]+\/(vote|decision)$/.test(p) || /^\/api\/(admin\/)?records\/[\w-]+\/\d{4}(\/files(\/[\w-]+(\/restore)?)?|\/history|\/restore)?$/.test(p) || /^\/api\/files\/[\w-]+$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
     throw new HttpError(404, '없는 주소입니다.');
   }
 

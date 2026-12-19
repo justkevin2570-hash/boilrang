@@ -145,6 +145,16 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .x:hover { color: var(--red); }
 .handoff { white-space: pre-wrap; }
 
+/* 변경 기록 */
+.hist { list-style: none; margin: 14px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+.hist li { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--ln); font-size: 14px; }
+.hist li.now { font-weight: 600; }
+.hist-at { color: var(--ink2); font-variant-numeric: tabular-nums; font-size: 13px; }
+.hist-by { color: #6f6b63; font-weight: 400; }
+.hist-tag { font-size: 12px; border: 1px solid #222; border-radius: 4px; padding: 0 6px; }
+.hist-trash-h { margin-top: 20px; }
+.hist-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* 전체 업무 */
 .search { max-width: 360px; margin-bottom: 8px; }
 .cat-group h2 { font-size: 14px; color: var(--ink2); margin: 22px 0 6px; display: flex; align-items: center; }

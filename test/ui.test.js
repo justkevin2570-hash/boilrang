@@ -143,6 +143,48 @@ ui('기록이 없던 업무를 시작하면 업무 목록의 단계로 기록이
   assert.deepEqual(errors, []);
 });
 
+ui('변경 기록: 실수로 지운 메모와 파일을 되살린다', async (t) => {
+  const s = await start(t);
+  await seedExam(s);
+  const { page, errors } = await browserPage(t);
+  await page.goto(s.url('#/home'));
+  await page.evaluate(() => localStorage.setItem('wt.name', JSON.stringify('김교사')));
+  await page.goto(s.url(`#/task/${s.idOf('2학기 기말고사')}`));
+  // A memo, a file, then both removed by mistake.
+  await page.locator('.srow', { hasText: '인쇄·보안 관리' }).getByRole('button', { name: '+ 메모', exact: true }).click();
+  await page.getByLabel('인쇄·보안 관리 메모').fill('인쇄실 12.9 예약');
+  await page.locator('.ed').getByRole('button', { name: '닫기', exact: true }).click();
+  await page.locator('.smemo', { hasText: '인쇄실 12.9 예약' }).waitFor();
+  await page.locator('input[type=file]').setInputFiles({ name: '시행계획.hwp', mimeType: 'application/octet-stream', buffer: Buffer.from('plan') });
+  await page.getByRole('link', { name: '시행계획.hwp', exact: true }).waitFor();
+  await page.getByRole('button', { name: '시행계획.hwp 지우기', exact: true }).click();
+  await page.getByRole('button', { name: '지우기', exact: true }).click();
+  await page.getByRole('link', { name: '시행계획.hwp', exact: true }).waitFor({ state: 'detached' });
+  await page.locator('.srow', { hasText: '인쇄·보안 관리' }).getByRole('button', { name: '메모 고치기', exact: true }).click();
+  await page.getByLabel('인쇄·보안 관리 메모').fill('');
+  await page.locator('.ed').getByRole('button', { name: '닫기', exact: true }).click();
+  await page.locator('.smemo', { hasText: '인쇄실 12.9 예약' }).waitFor({ state: 'detached' });
+
+  await page.getByRole('button', { name: '변경 기록', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: '변경 기록' });
+  const rows = dlg.locator('.hist li');
+  assert.match(await rows.nth(0).innerText(), /‘인쇄·보안 관리’ 메모 지움[\s\S]*김교사[\s\S]*지금/);
+  assert.match(await rows.nth(1).innerText(), /파일 지움: 시행계획\.hwp/);
+  assert.match(await rows.nth(2).innerText(), /파일 올림: 시행계획\.hwp/);
+  assert.match(await rows.nth(3).innerText(), /‘인쇄·보안 관리’ 메모 고침/);
+  await rows.nth(3).getByRole('button', { name: '이 상태로 되돌리기', exact: true }).click();
+  await page.getByRole('button', { name: '되돌리기', exact: true }).click();
+  await page.locator('.smemo', { hasText: '인쇄실 12.9 예약' }).waitFor();
+  assert.equal((await s.record('2학기 기말고사', 2026)).steps[2].memo, '인쇄실 12.9 예약');
+
+  await page.getByRole('button', { name: '변경 기록', exact: true }).click();
+  assert.match(await dlg.locator('.hist li').nth(0).innerText(), /상태로 되돌림/);
+  await dlg.getByRole('button', { name: '되살리기', exact: true }).click();
+  await page.getByRole('link', { name: '시행계획.hwp', exact: true }).waitFor();
+  assert.deepEqual((await s.record('2학기 기말고사', 2026)).files.map((f) => f.name), ['시행계획.hwp']);
+  assert.deepEqual(errors, []);
+});
+
 ui('예전 주소는 새 화면으로 이어진다', async (t) => {
   const s = await start(t);
   const { page } = await browserPage(t);

@@ -352,8 +352,65 @@ test('record files: upload, download as attachment, type and size limits, delete
   assert.equal(del.status, 200);
   assert.equal(del.json.record.files.length, 0);
   assert.equal((await fetch(`${base}/api/files/${file.id}`)).status, 404);
+  // A deleted file stays in the record's trash and can be brought back.
   const left = fs.readdirSync(path.join(dataDir, 'uploads'), { recursive: true }).filter((x) => /\.(hwp|tmp)$/.test(x));
-  assert.deepEqual(left, []);
+  assert.equal(left.length, 1);
+  const hist = await call('GET', `${url}/history`);
+  assert.deepEqual(hist.json.trash.map((f) => f.name), ['담임 확인서.hwp']);
+  const back = await call('POST', `${url}/files/${file.id}/restore`, { by: '이교사' });
+  assert.equal(back.status, 200);
+  assert.deepEqual(back.json.record.files.map((f) => f.name), ['담임 확인서.hwp']);
+  assert.equal(await (await fetch(`${base}/api/files/${file.id}`)).text(), 'hello');
+  assert.equal((await call('POST', `${url}/files/${file.id}/restore`, {})).status, 404);
+});
+
+test('record history: every save is kept, newest first, and any version can be restored', async (t) => {
+  const { call } = await start(t);
+  const task = (await call('GET', '/api/tasks')).json.tasks[0];
+  const url = `/api/records/${task.id}/2026`;
+  assert.equal((await call('GET', `${url}/history`)).status, 404);
+  await call('PUT', url, { ...rec(), by: '김교사' });
+  const step = (over) => [{ name: '준비', start: '2026-12-15', end: '', memo: '', done: false, ...over }];
+  await call('PUT', url, rec({ rev: 1, steps: step({ memo: '중요한 메모' }), by: '김교사' }));
+  // Someone else wipes the memo by mistake.
+  const wiped = await call('PUT', url, rec({ rev: 2, steps: step({ memo: '' }), by: '' }));
+  assert.equal(wiped.json.record.rev, 3);
+  const h = (await call('GET', `${url}/history`)).json;
+  assert.deepEqual(h.versions.map((v) => [v.rev, v.by, v.steps[0].memo]), [[3, '', ''], [2, '김교사', '중요한 메모'], [1, '김교사', '']]);
+  // History is not sent with the record list.
+  const listed = (await call('GET', '/api/records')).json.records[0];
+  assert.equal(listed.versions, undefined);
+  assert.equal(listed.trash, undefined);
+  // Restore needs the current rev, like any save.
+  assert.equal((await call('POST', `${url}/restore`, { rev: 2, to: 2 })).status, 409);
+  assert.equal((await call('POST', `${url}/restore`, { rev: 3, to: 99 })).status, 404);
+  const r = await call('POST', `${url}/restore`, { rev: 3, to: 2, by: '김교사' });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.record.rev, 4);
+  assert.equal(r.json.record.steps[0].memo, '중요한 메모');
+  const h2 = (await call('GET', `${url}/history`)).json;
+  assert.equal(h2.versions[0].restoredFrom, 2);
+  assert.equal(h2.versions.length, 4);
+  assert.equal((await call('PUT', url, rec({ rev: 4, by: 'x'.repeat(31) }))).status, 400);
+});
+
+test('record history: a record saved before versions were kept starts with its old state', async (t) => {
+  const { call, app, dataDir } = await start(t);
+  const task = (await call('GET', '/api/tasks')).json.tasks[0];
+  const url = `/api/records/${task.id}/2026`;
+  await call('PUT', url, rec({ steps: [{ name: '준비', start: '2026-12-15', end: '', memo: '옛 메모', done: false }] }));
+  await new Promise((r) => { app.server.close(r); app.server.closeAllConnections(); });
+  // As an older version of the app would have left it.
+  const file = path.join(dataDir, 'store.json');
+  const store = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete store.records[0].versions;
+  delete store.records[0].trash;
+  fs.writeFileSync(file, JSON.stringify(store));
+  const again = await start(t, { dataDir });
+  assert.equal((await again.call('GET', `${url}/history`)).json.versions.length, 1);
+  await again.call('PUT', url, rec({ rev: 1 }));
+  const h = (await again.call('GET', `${url}/history`)).json.versions;
+  assert.deepEqual(h.map((v) => [v.rev, v.steps[0].memo, !!v.before]), [[2, '', false], [1, '옛 메모', true]]);
 });
 
 test('admin can delete a record (with its files); others cannot', async (t) => {

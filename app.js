@@ -58,6 +58,8 @@
 
   const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+  const myName = () => String(lsGet(LS_NAME, '') || '').slice(0, 30);
+  const byQ = () => (myName() ? `&by=${encodeURIComponent(myName())}` : '');
   const mine = () => lsGet(LS_MINE, []).filter((id) => state.byId.has(id));
   // Keep the order of the task list (school year order).
   const setMine = (ids) => lsSet(LS_MINE, state.tasks.filter((t) => ids.includes(t.id)).map((t) => t.id));
@@ -100,7 +102,7 @@
     if (i >= 0) state.records[i] = rec; else state.records.push(rec);
   }
   async function saveRecord(r) {
-    const body = { rev: r.rev, owner: r.owner || '', handoff: r.handoff || '', done: !!r.done, steps: r.steps };
+    const body = { rev: r.rev, owner: r.owner || '', handoff: r.handoff || '', done: !!r.done, steps: r.steps, by: myName() };
     try {
       const out = await api(`/api/records/${encodeURIComponent(r.taskId)}/${r.year}`, { method: 'PUT', body });
       putRecord(out.record);
@@ -269,6 +271,7 @@
     function drawActs() {
       clear(acts);
       if (t && !isMine(id)) append(acts, h('button', { type: 'button', class: 'btn', onclick: () => { toggleMine(id); renderTop('home'); drawActs(); WT.banner(`'${name}'을(를) 내 업무에 넣었습니다.`, 'success'); } }, '내 업무에 넣기'));
+      if (recordOf(id, editYear)) append(acts, h('button', { type: 'button', class: 'btn', onclick: () => historyDialog(id, editYear, () => { drawActs(); draw(); }) }, '변경 기록'));
       append(acts, h('button', { type: 'button', class: 'btn', onclick: () => window.print() }, '출력'));
       if (t) append(acts, h('button', { type: 'button', class: 'btn', onclick: () => proposeDialog(t) }, '업무 고치기 제안'));
     }
@@ -284,6 +287,7 @@
 
     function draw() {
       clear(body);
+      drawActs();
       const r0 = recordOf(id, editYear);
       if (!r0) { drawEmpty(); return; }
       // Work on a copy; every change is saved right away.
@@ -490,7 +494,7 @@
             h('button', { type: 'button', class: 'x noprint', 'aria-label': `${f.name} 지우기`, onclick: async () => {
               if (!(await WT.askConfirm(`'${f.name}' 파일을 지울까요?`, { ok: '지우기', danger: true }))) return;
               try {
-                const out = await api(`/api/records/${encodeURIComponent(id)}/${r.year}/files/${f.id}`, { method: 'DELETE' });
+                const out = await api(`/api/records/${encodeURIComponent(id)}/${r.year}/files/${f.id}?x=1${byQ()}`, { method: 'DELETE' });
                 putRecord(out.record);
                 showSaved();
                 draw();
@@ -506,7 +510,7 @@
           for (const f of pick.files) {
             if (f.size > 20 * 1024 * 1024) { WT.banner(`${f.name}: 20MB 이하 파일만 올릴 수 있습니다.`, 'error'); continue; }
             try {
-              const out = await api(`/api/records/${encodeURIComponent(id)}/${r.year}/files?name=${encodeURIComponent(f.name)}`, { method: 'POST', raw: f });
+              const out = await api(`/api/records/${encodeURIComponent(id)}/${r.year}/files?name=${encodeURIComponent(f.name)}${byQ()}`, { method: 'POST', raw: f });
               putRecord(out.record);
               showSaved();
             } catch (e) {
@@ -539,6 +543,81 @@
     } catch (e) {
       WT.banner(e.message, 'error');
     }
+  }
+
+  /* ---------- 변경 기록 ---------- */
+
+  const at = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+  /** What changed from one saved version to the next, in a few words. */
+  function describeChange(prev, cur, all = []) {
+    if (cur.before) return '이력을 남기기 전의 기록';
+    if (!prev) return '기록 시작';
+    if (cur.restoredFrom) { const v = all.find((x) => x.rev === cur.restoredFrom); return v ? `${at(v.at)} 상태로 되돌림` : '예전 상태로 되돌림'; }
+    if (cur.file) return { add: '파일 올림', delete: '파일 지움', restore: '파일 되살림' }[cur.file.action] + `: ${cur.file.name}`;
+    const out = [];
+    const before = new Map(prev.steps.map((x) => [x.name, x]));
+    const after = new Map(cur.steps.map((x) => [x.name, x]));
+    for (const s of cur.steps) {
+      const p = before.get(s.name);
+      if (!p) { out.push(`단계 추가 ‘${s.name}’`); continue; }
+      if (s.done !== p.done) out.push(s.done ? `‘${s.name}’ 끝냄` : `‘${s.name}’ 끝냄 취소`);
+      else if (s.start !== p.start || s.end !== p.end) out.push(`‘${s.name}’ 날짜 고침`);
+      if (s.memo !== p.memo) out.push(`‘${s.name}’ 메모 ${s.memo ? '고침' : '지움'}`);
+    }
+    for (const p of prev.steps) if (!after.has(p.name)) out.push(`단계 지움 ‘${p.name}’`);
+    if (cur.done !== prev.done) out.push(cur.done ? '마무리' : '마무리 취소');
+    else if (cur.handoff !== prev.handoff) out.push('남긴 말 고침');
+    if (cur.owner !== prev.owner && !(cur.done && !prev.done)) out.push('이름 고침');
+    if (!out.length) return '바뀐 내용 없음';
+    return out.length > 3 ? `${out.slice(0, 3).join(', ')} 외 ${out.length - 3}건` : out.join(', ');
+  }
+
+  async function historyDialog(id, year, after) {
+    let data;
+    try {
+      data = await api(`/api/records/${encodeURIComponent(id)}/${year}/history`);
+    } catch (e) { WT.banner(e.message, 'error'); return; }
+    const dlg = h('dialog', { class: 'dialog dialog-wide', 'aria-label': '변경 기록' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const done = (rec, msg) => { putRecord(rec); showSaved(); close(); after(); WT.banner(msg, 'success'); };
+    const vs = data.versions; // newest first
+    const list = h('ol', { class: 'hist' }, vs.map((v, i) => {
+      const prev = vs[i + 1] || null;
+      const restore = i > 0 && !v.file && h('button', { type: 'button', class: 'btn btn-small', onclick: async () => {
+        if (!(await WT.askConfirm(`${at(v.at)} 상태로 되돌릴까요? 지금 상태도 변경 기록에 남아서 다시 되돌릴 수 있습니다.`, { ok: '되돌리기' }))) return;
+        try {
+          const cur = recordOf(id, year);
+          const out = await api(`/api/records/${encodeURIComponent(id)}/${year}/restore`, { method: 'POST', body: { rev: cur.rev, to: v.rev, by: myName() } });
+          done(out.record, `${at(v.at)} 상태로 되돌렸습니다.`);
+        } catch (e) {
+          if (e.status === 409) { close(); await loadRecords(); render(); }
+          WT.banner(e.message, 'error');
+        }
+      } }, '이 상태로 되돌리기');
+      return h('li', { class: i === 0 ? 'now' : '' },
+        h('span', { class: 'hist-at' }, at(v.at)),
+        h('span', { class: 'hist-what' }, describeChange(prev, v, vs), h('span', { class: 'hist-by' }, ` · ${v.by || '이름 없음'}`)),
+        i === 0 ? h('span', { class: 'hist-tag' }, '지금') : restore || h('span'));
+    }));
+    append(dlg, h('h2', {}, '변경 기록'),
+      h('p', { class: 'meta' }, `${taskName(id)} · ${year} · 최근 100번의 변경. 이름은 이 브라우저에서 마무리할 때 적은 이름입니다.`),
+      list);
+    if (data.trash.length) {
+      append(dlg, h('h3', { class: 'sub-h hist-trash-h' }, '지운 파일'),
+        h('ul', { class: 'files' }, data.trash.slice().reverse().map((f) => h('li', {},
+          h('span', { class: 'hist-at' }, at(f.deletedAt)), h('span', { class: 'hist-file' }, f.name),
+          h('button', { type: 'button', class: 'btn btn-small', onclick: async () => {
+            try {
+              const out = await api(`/api/records/${encodeURIComponent(id)}/${year}/files/${f.id}/restore`, { method: 'POST', body: { by: myName() } });
+              done(out.record, `'${f.name}' 파일을 되살렸습니다.`);
+            } catch (e) { WT.banner(e.message, 'error'); }
+          } }, '되살리기')))));
+    }
+    append(dlg, h('div', { class: 'dialog-actions' }, h('button', { type: 'button', class: 'btn', onclick: close }, '닫기')));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
   }
 
   /* ---------- 전체 업무 ---------- */
