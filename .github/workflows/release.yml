@@ -106,6 +106,7 @@ jobs:
           Compress-Archive C:\wt\broken\* C:\wt\broken.zip
           powershell -NoProfile -ExecutionPolicy Bypass -File C:\Boilrang\scripts\update.ps1 -Zip C:\wt\broken.zip -Yes
           if ($LASTEXITCODE -eq 0) { throw "broken zip reported success" }
+          $global:LASTEXITCODE = 0
           $c = Invoke-RestMethod http://localhost:8080/api/config
           if ($c.version -notlike "*-v2") { throw "version changed by broken zip" }
 
