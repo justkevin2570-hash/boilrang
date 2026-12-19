@@ -185,6 +185,33 @@ ui('변경 기록: 실수로 지운 메모와 파일을 되살린다', async (t)
   assert.deepEqual(errors, []);
 });
 
+ui('타임라인: 내 업무의 작년 · 올해 막대와 오늘 선이 그려진다', async (t) => {
+  const s = await start(t);
+  await seedExam(s);
+  const { page, errors } = await browserPage(t);
+  await page.goto(s.url('#/home'));
+  await page.evaluate((ids) => localStorage.setItem('wt.mine.v1', JSON.stringify(ids)), [s.idOf('2학기 기말고사'), s.idOf('학년말 성적 처리'), s.idOf('학교 축제')]);
+  await page.getByRole('link', { name: '타임라인', exact: true }).click();
+  await page.getByRole('heading', { name: '2026학년도 타임라인', exact: true }).waitFor();
+  const row = (name) => page.locator('a.tl-row', { hasText: name });
+  assert.equal(await row('2학기 기말고사').locator('.tl-bar.past').count(), 1);
+  assert.equal(await row('2학기 기말고사').locator('.tl-bar.cur.going').count(), 1);
+  assert.equal(await row('학년말 성적 처리').locator('.tl-bar.past').count(), 1);
+  assert.equal(await row('학교 축제').locator('.tl-bar.plan').count(), 1);
+  assert.match(await row('2학기 기말고사').getAttribute('aria-label'), /2025학년도 11\.24 – 12\.23, 2026학년도 11\.23 – 12\.19 · 진행 중/);
+  // In time order: 축제(10월) before 기말고사(11월) before 성적 처리(12월).
+  assert.deepEqual(await page.locator('a.tl-row .tl-name').allInnerTexts(), ['학교 축제', '2학기 기말고사', '학년말 성적 처리']);
+  assert.equal(await page.locator('a.tl-row').first().locator('.tl-today').count(), 1);
+  await page.getByRole('link', { name: '모든 업무', exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll('a.tl-row').length === 25);
+  await page.getByRole('link', { name: '2025학년도', exact: true }).click();
+  await page.getByRole('heading', { name: '2025학년도 타임라인', exact: true }).waitFor();
+  assert.equal(await page.locator('.tl-today').count(), 0);
+  await row('2학기 기말고사').click();
+  await page.getByRole('heading', { name: '2학기 기말고사', exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
 ui('예전 주소는 새 화면으로 이어진다', async (t) => {
   const s = await start(t);
   const { page } = await browserPage(t);
@@ -201,7 +228,7 @@ ui('휴대폰 폭에서도 옆으로 넘치지 않는다', async (t) => {
   const { page, errors } = await browserPage(t, { viewport: { width: 390, height: 844 } });
   await page.goto(s.url('#/all'));
   await page.evaluate((ids) => localStorage.setItem('wt.mine.v1', JSON.stringify(ids)), [s.idOf('2학기 기말고사'), s.idOf('학년말 성적 처리')]);
-  for (const hash of ['#/home', '#/all', `#/task/${s.idOf('2학기 기말고사')}`, '#/ideas']) {
+  for (const hash of ['#/home', '#/year', '#/all', `#/task/${s.idOf('2학기 기말고사')}`, '#/ideas']) {
     await page.goto(s.url(hash));
     await page.locator('#view > *').first().waitFor();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

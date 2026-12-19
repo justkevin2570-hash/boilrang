@@ -5,6 +5,7 @@
  *   #/task/<taskId>[/<cmpYear>[/<editYear>]]
  *                                      one task on one page: the record being written (this year by default)
  *                                      step by step beside an older year's record (the newest older one by default)
+ *   #/year[/<year>[/all]]              timeline of a school year (March to February): my tasks, or every task
  *   #/all                              every task: open one, put it in or take it out of my tasks
  *   #/ideas                            proposals and votes for the shared task list
  * Old routes (#/pick, #/note, #/doing, #/home/<id>) lead to the new ones.
@@ -620,6 +621,97 @@
     dlg.showModal();
   }
 
+  /* ---------- 타임라인 ---------- */
+
+  function screenYear(year, showAll) {
+    renderTop('year');
+    const y = year || thisYear();
+    const ids = showAll ? state.tasks.map((t) => t.id) : mine();
+    const yearStart = new Date(y, 2, 1);
+    const yearEnd = new Date(y + 1, 2, 1);
+    const total = yearEnd - yearStart;
+    const pos = (d) => Math.min(1, Math.max(0, (d - yearStart) / total));
+    const pct = (x) => `${(x * 100).toFixed(2)}%`;
+    const route = (yy, all) => `#/year/${yy}${all ? '/all' : ''}`;
+
+    const box = h('section', { class: 'wrap year' });
+    append(view, box);
+    append(box, h('div', { class: 'year-hd' },
+      h('div', {}, h('h1', { class: 'page-h' }, `${y}학년도 타임라인`),
+        h('p', { class: 'page-sub' }, `${y}년 3월 – ${y + 1}년 2월 · 연한 막대는 ${y - 1}학년도 실제 날짜, 진한 막대는 ${y}학년도 기록입니다.`)),
+      h('div', { class: 'acts noprint' },
+        h('a', { class: 'btn', href: route(y - 1, showAll), 'aria-label': `${y - 1}학년도` }, `← ${y - 1}`),
+        y !== thisYear() && h('a', { class: 'btn', href: route(thisYear(), showAll) }, '올해'),
+        h('a', { class: 'btn', href: route(y + 1, showAll), 'aria-label': `${y + 1}학년도` }, `${y + 1} →`),
+        h('a', { class: 'btn', href: route(y, !showAll) }, showAll ? '내 업무만' : '모든 업무'),
+        h('button', { type: 'button', class: 'btn', onclick: () => window.print() }, '출력'))));
+    if (!ids.length) {
+      append(box, h('div', { class: 'first' }, h('p', {}, '맡은 업무를 고르면 여기에 한 해가 그려집니다.'), h('a', { class: 'btn btn-p btn-big', href: '#/all' }, '맡은 업무 고르기')));
+      return;
+    }
+
+    /** A record's span as dates; an unfinished one runs to today (if today is in that year) or to its last date. */
+    function spanOf(r, shift) {
+      const days = r.steps.flatMap((s) => [s.start, s.end]).filter(Boolean).sort();
+      if (!days.length) return null;
+      let a = WT.parseYmd(days[0]);
+      let b = WT.parseYmd(days[days.length - 1]);
+      if (!r.done && WT.schoolYearOf(today()) === r.year && today() > b) b = today();
+      if (shift) { a = shiftYear(a, shift); b = shiftYear(b, shift); }
+      return { a, b: new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1) };
+    }
+
+    const rows = ids.map((id) => {
+      const t = state.byId.get(id);
+      const cur = recordOf(id, y);
+      const past = pastRecord(id, y);
+      const bars = [];
+      if (past) {
+        const sp = spanOf({ ...past, done: true }, y - past.year);
+        if (sp) bars.push({ lane: 'past', ...sp, label: `${past.year}학년도 ${span(WT.ymd(shiftYear(sp.a, past.year - y)), WT.ymd(shiftYear(new Date(sp.b - DAY), past.year - y)))}` });
+      }
+      if (cur) {
+        const sp = spanOf(cur, 0);
+        if (sp) bars.push({ lane: cur.done ? 'cur' : 'cur going', ...sp, label: `${y}학년도 ${span(WT.ymd(sp.a), WT.ymd(new Date(sp.b - DAY)))}${cur.done ? '' : ' · 진행 중'}` });
+      }
+      if (!bars.length) {
+        const ms = WT.monthsOf(t.startMonth, t.endMonth);
+        const yy = (m) => (m >= 3 ? y : y + 1);
+        const a = new Date(yy(ms[0]), ms[0] - 1, 1);
+        const last = ms[ms.length - 1];
+        bars.push({ lane: 'plan', a, b: new Date(yy(last), last, 1), label: `기록 없음 · 보통 ${WT.periodText(t)}` });
+      }
+      const order = Math.min(...bars.map((b) => +b.a));
+      return { id, t, bars, order };
+    }).sort((p, q) => p.order - q.order);
+
+    const months = WT.SCHOOL_MONTHS.map((m) => {
+      const d = new Date(m >= 3 ? y : y + 1, m - 1, 1);
+      return h('span', { class: 'tl-m', style: `left:${pct(pos(d))}` }, `${m}월`);
+    });
+    const grid = WT.SCHOOL_MONTHS.map((m) => h('span', { class: 'tl-grid', style: `left:${pct(pos(new Date(m >= 3 ? y : y + 1, m - 1, 1)))}` }));
+    const t0 = today();
+    const todayLine = t0 >= yearStart && t0 < yearEnd ? h('span', { class: 'tl-today', style: `left:${pct(pos(t0))}`, title: `오늘 ${md(todayYmd())}` }) : null;
+
+    const table = h('div', { class: 'tl', role: 'list', 'aria-label': `${y}학년도 업무` },
+      h('div', { class: 'tl-row tl-head', 'aria-hidden': 'true' }, h('span'), h('div', { class: 'tl-track' }, months)));
+    for (const r of rows) {
+      append(table, h('a', { class: 'tl-row', href: `#/task/${r.id}`, role: 'listitem', 'aria-label': `${r.t.name}: ${r.bars.map((b) => b.label).join(', ')}` },
+        h('span', { class: 'tl-name' }, dot(r.t.category), r.t.name),
+        h('div', { class: `tl-track ${catClass(r.t.category)}` }, grid.map((g) => g.cloneNode()), todayLine && todayLine.cloneNode(),
+          r.bars.map((b) => h('span', { class: `tl-bar ${b.lane}`, style: `left:${pct(pos(b.a))};width:${pct(Math.max(0.004, pos(b.b) - pos(b.a)))}`, title: b.label })))));
+    }
+    const tlBox = h('div', { class: 'tl-box' }, table);
+    // On a narrow screen the chart scrolls sideways: start with today in view.
+    if (todayLine) requestAnimationFrame(() => { if (tlBox.scrollWidth > tlBox.clientWidth) tlBox.scrollLeft = Math.max(0, table.scrollWidth * pos(t0) - tlBox.clientWidth / 2); });
+    append(box, tlBox,
+      h('ul', { class: 'tl-legend', 'aria-label': '막대 안내' },
+        h('li', {}, h('span', { class: 'tl-key past' }), `${y - 1}학년도 실제(같은 날짜로 옮겨 그림)`),
+        h('li', {}, h('span', { class: 'tl-key cur' }), `${y}학년도 기록`),
+        h('li', {}, h('span', { class: 'tl-key plan' }), '기록 없음: 업무 목록의 보통 기간'),
+        todayLine && h('li', {}, h('span', { class: 'tl-key today' }), '오늘')));
+  }
+
   /* ---------- 전체 업무 ---------- */
 
   function screenAll() {
@@ -777,6 +869,7 @@
     const moved = oldRoute(screen, a, b);
     if (moved) { location.replace(moved); return; }
     if (screen === 'task') return screenTask(decodeURIComponent(a || ''), Number(b) || 0, Number(c) || 0);
+    if (screen === 'year') return screenYear(Number(a) || 0, b === 'all');
     if (screen === 'all') return screenAll();
     if (screen === 'ideas') return screenIdeas();
     return screenHome();
