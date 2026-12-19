@@ -9,7 +9,11 @@ rm -rf out pkg && mkdir -p out pkg
 git archive HEAD | tar -x -C pkg
 rm -rf pkg/docs pkg/test pkg/.github pkg/.gitattributes
 printf '{ "version": "%s", "commit": "%s" }\n' "$version" "$commit" > pkg/version.json
-(cd pkg && zip -qr -X ../out/boilrang.zip .)
+if command -v zip >/dev/null 2>&1; then
+  (cd pkg && zip -qr -X ../out/boilrang.zip .)
+else
+  (cd pkg && 7z a -tzip -mx=9 -bd ../out/boilrang.zip . >/dev/null)
+fi
 rm -rf pkg
 if command -v sha256sum >/dev/null; then sha="$(sha256sum out/boilrang.zip | cut -d' ' -f1)"; else sha="$(shasum -a 256 out/boilrang.zip | cut -d' ' -f1)"; fi
 size="$(wc -c < out/boilrang.zip | tr -d ' ')"
