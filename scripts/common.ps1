@@ -168,12 +168,21 @@ function Write-DesktopShortcuts {
   # .url 은 ANSI(한국어 Windows 면 CP949)로 읽는다
   Set-Content -Path (Join-Path $desk $ShortcutOpen) -Value @("[InternetShortcut]", "URL=$Url/") -Encoding Default
   Set-Content -Path (Join-Path $desk $ShortcutAdmin) -Value @("[InternetShortcut]", "URL=$Url/admin") -Encoding Default
-  $sh = New-Object -ComObject WScript.Shell
-  $lnk = $sh.CreateShortcut((Join-Path $desk $ShortcutUpdate))
-  $lnk.TargetPath = "powershell.exe"
-  $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Root "scripts\update.ps1")`""
-  $lnk.WorkingDirectory = $Root
-  $lnk.Save()
+  # WScript.Shell 은 한글 파일 이름을 ??? 로 바꿔 저장하지 못할 때가 있어, 영문 이름으로 저장한 뒤 이름을 바꾼다
+  $tmp = Join-Path $desk "boilrang-update-$PID.lnk"
+  try {
+    $sh = New-Object -ComObject WScript.Shell
+    $lnk = $sh.CreateShortcut($tmp)
+    $lnk.TargetPath = "powershell.exe"
+    $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Root "scripts\update.ps1")`""
+    $lnk.WorkingDirectory = $Root
+    $lnk.Save()
+    Move-Item -LiteralPath $tmp -Destination (Join-Path $desk $ShortcutUpdate) -Force
+  } catch {
+    Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    Write-Host "  업데이트 바로가기를 만들지 못했습니다: $($_.Exception.Message)" -ForegroundColor Yellow
+    Write-Host "  업데이트는 $(Join-Path $Root "scripts\update.ps1") 을 실행하면 됩니다." -ForegroundColor Yellow
+  }
 }
 function Remove-DesktopShortcuts {
   foreach ($d in @([Environment]::GetFolderPath("CommonDesktopDirectory"), [Environment]::GetFolderPath("Desktop"))) {

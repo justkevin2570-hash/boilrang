@@ -67,6 +67,10 @@ jobs:
           Write-Host "installed: $($c.version)"
           if ($c.version -like "*-v2") { throw "expected v1" }
           if (-not (Get-ScheduledTask -TaskName "boilrang server")) { throw "server task missing" }
+          $lnks = @(Get-ChildItem C:\Users\Public\Desktop -Filter *.lnk | Where-Object { $_.Name -notlike "boilrang-*" })
+          $urls = @(Get-ChildItem C:\Users\Public\Desktop -Filter *.url)
+          Write-Host "shortcuts: $($lnks.Name) $($urls.Name)"
+          if ($lnks.Count -lt 1 -or $urls.Count -lt 2) { throw "desktop shortcuts missing" }
 
       - name: 기록 쓰기 · 관리 비밀번호 · 파일 올리기
         shell: powershell
