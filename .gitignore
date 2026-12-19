@@ -2,3 +2,4 @@ data/
 *.tmp
 out/
 pkg/
+node_modules/

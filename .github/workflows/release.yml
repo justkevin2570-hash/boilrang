@@ -2,7 +2,7 @@
 #   boilrang.zip : 설치·업데이트용 ZIP(풀면 바로 설치.cmd). README 의 링크:
 #                       https://github.com/justkevin2570-hash/boilrang/releases/latest/download/boilrang.zip
 #   version.json      : 버전 · 커밋 · 확인값(SHA-256) · 크기. 학교 PC 의 업데이트가 이것으로 새 버전인지, 받은 파일이 온전한지 본다
-# 시험(서버 시험 · Windows 에서 실제 설치 → 기록 쓰기 → 업데이트 → 기록 그대로인지 → 제거)이 하나라도 실패하면 올리지 않는다.
+# 시험(서버 시험 · 화면 시험(브라우저로 선생님 화면을 눌러 봄) · Windows 에서 실제 설치 → 기록 쓰기 → 업데이트 → 기록 그대로인지 → 제거)이 하나라도 실패하면 올리지 않는다.
 name: 내려받기 ZIP
 
 on:
@@ -27,6 +27,20 @@ jobs:
         with:
           node-version: 22
       - run: node --test test/api.test.js
+
+  ui:
+    name: 화면 시험
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright 설치(시험에만 씀, 앱은 npm 패키지를 쓰지 않음)
+        run: |
+          npm i --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - run: node --test --test-timeout=120000 test/ui.test.js
 
   windows:
     name: Windows 설치 · 업데이트 · 제거 시험
@@ -132,7 +146,7 @@ jobs:
 
   release:
     name: Releases 에 올리기
-    needs: [test, windows]
+    needs: [test, ui, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
