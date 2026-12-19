@@ -1,0 +1,142 @@
+# main 에 바뀐 것이 들어갈 때마다 시험한 뒤 Releases 의 '내려받기'(tag: download)에 학교 PC 용 파일을 올린다.
+#   boilrang.zip : 설치·업데이트용 ZIP(풀면 바로 설치.cmd). README 의 링크:
+#                       https://github.com/justkevin2570-hash/boilrang/releases/latest/download/boilrang.zip
+#   version.json      : 버전 · 커밋 · 확인값(SHA-256) · 크기. 학교 PC 의 업데이트가 이것으로 새 버전인지, 받은 파일이 온전한지 본다
+# 시험(서버 시험 · Windows 에서 실제 설치 → 기록 쓰기 → 업데이트 → 기록 그대로인지 → 제거)이 하나라도 실패하면 올리지 않는다.
+name: 내려받기 ZIP
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 서버 시험
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/api.test.js
+
+  windows:
+    name: Windows 설치 · 업데이트 · 제거 시험
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 패키지 두 개 만들기(설치용 v1, 업데이트용 v2)
+        shell: bash
+        run: |
+          .github/package.sh
+          mkdir -p C:/wt && cp out/boilrang.zip C:/wt/v1.zip
+          .github/package.sh -v2
+          cp out/boilrang.zip C:/wt/v2.zip
+
+      - name: 스크립트 구문 확인(Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem scripts -Filter *.ps1) {
+            $e = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null
+            if ($e) { $bad++; $e | ForEach-Object { Write-Host "$($f.Name):$($_.Extent.StartLineNumber) $($_.Message)" } }
+          }
+          if ($bad) { throw "syntax errors" }
+
+      - name: 설치(다운로드 폴더에 푼 것처럼)
+        shell: powershell
+        run: |
+          Expand-Archive C:\wt\v1.zip C:\wt\unzipped
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:\wt\unzipped\scripts\install.ps1 -Yes
+          if ($LASTEXITCODE -ne 0) { throw "install failed ($LASTEXITCODE)" }
+          if (-not (Test-Path C:\Boilrang\server\server.js)) { throw "C:\Boilrang missing" }
+          $c = Invoke-RestMethod http://localhost:8080/api/config
+          Write-Host "installed: $($c.version)"
+          if ($c.version -like "*-v2") { throw "expected v1" }
+          if (-not (Get-ScheduledTask -TaskName "boilrang server")) { throw "server task missing" }
+
+      - name: 기록 쓰기 · 관리 비밀번호 · 파일 올리기
+        shell: powershell
+        run: |
+          $t = (Invoke-RestMethod http://localhost:8080/api/tasks).tasks[0]
+          $body = @{ owner = "tester"; handoff = "keep-after-update"; done = $true; steps = @(@{ name = "a"; start = "2025-12-01"; end = "2025-12-02"; memo = ""; done = $true }) } | ConvertTo-Json -Depth 5
+          Invoke-RestMethod -Method Put -Uri "http://localhost:8080/api/records/$($t.id)/2025" -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
+          Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/admin/setup" -ContentType "application/json" -Body '{"password":"secret-pw"}' | Out-Null
+          Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/records/$($t.id)/2025/files?name=a.pdf" -ContentType "application/octet-stream" -Body "pdf" | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:\Boilrang\scripts\backup.ps1
+          if ($LASTEXITCODE -ne 0) { throw "backup failed" }
+          if (-not (Get-ChildItem C:\BoilrangData\backups -Filter "boilrang-*.zip")) { throw "no backup zip" }
+
+      - name: 업데이트(v2 ZIP 으로)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:\Boilrang\scripts\update.ps1 -Zip C:\wt\v2.zip -Yes
+          if ($LASTEXITCODE -ne 0) { Get-ChildItem C:\BoilrangData\logs | ForEach-Object { Get-Content $_.FullName -Tail 30 }; throw "update failed ($LASTEXITCODE)" }
+          $c = Invoke-RestMethod http://localhost:8080/api/config
+          if ($c.version -notlike "*-v2") { throw "not v2 after update: $($c.version)" }
+          $r = (Invoke-RestMethod http://localhost:8080/api/records).records
+          if ($r.Count -ne 1 -or $r[0].handoff -ne "keep-after-update" -or $r[0].files.Count -ne 1) { throw "records changed by update" }
+          $s = Invoke-RestMethod http://localhost:8080/api/admin/status
+          if (-not $s.configured) { throw "admin password lost" }
+          if (-not (Test-Path C:\Boilrang.old)) { throw "old folder should be kept" }
+          Write-Host "updated: $($c.version)"
+
+      - name: 고장 난 ZIP 은 바꾸지 않는지
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory C:\wt\broken | Out-Null
+          Set-Content C:\wt\broken\index.html "x"
+          Compress-Archive C:\wt\broken\* C:\wt\broken.zip
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:\Boilrang\scripts\update.ps1 -Zip C:\wt\broken.zip -Yes
+          if ($LASTEXITCODE -eq 0) { throw "broken zip reported success" }
+          $c = Invoke-RestMethod http://localhost:8080/api/config
+          if ($c.version -notlike "*-v2") { throw "version changed by broken zip" }
+
+      - name: PC 를 다시 켠 것처럼(서버 작업 다시 시작)
+        shell: powershell
+        run: |
+          Stop-ScheduledTask -TaskName "boilrang server"
+          Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*Boilrang\server\server.js*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          Start-Sleep 3
+          Start-ScheduledTask -TaskName "boilrang server"
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) { Start-Sleep 2; try { Invoke-RestMethod http://localhost:8080/api/config | Out-Null; $ok = $true; break } catch { } }
+          if (-not $ok) { throw "server did not come back" }
+
+      - name: 제거(자료는 남김)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:\Boilrang\scripts\uninstall.ps1 -Yes
+          Start-Sleep 8
+          if (Get-ScheduledTask -TaskName "boilrang server" -ErrorAction SilentlyContinue) { throw "server task left" }
+          if (Test-Path C:\Boilrang) { throw "program folder left" }
+          if (-not (Test-Path C:\BoilrangData\store.json)) { throw "data was deleted" }
+
+  release:
+    name: Releases 에 올리기
+    needs: [test, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 패키지 만들기
+        run: .github/package.sh
+      - name: Releases 의 '내려받기' 에 올리기(지난 것은 바꿔 끼움)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          note="학교 서버 PC 에 설치할 보일랑입니다. boilrang.zip 을 받아 아무 곳에나 풀고 설치.cmd 를 더블클릭하세요. 설치한 PC 는 바탕화면 '보일랑 업데이트'로 새 버전을 받습니다. (만든 때: $(date -u +'%Y-%m-%d %H:%M') UTC, 커밋 ${GITHUB_SHA::7})"
+          gh release delete download --cleanup-tag --yes || true
+          gh release create download out/* --target "$GITHUB_SHA" --title "보일랑 내려받기" --notes "$note" --latest

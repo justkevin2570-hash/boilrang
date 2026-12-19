@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>업무 노트</title><link rel="stylesheet" href="s.css">
+<style>
+.wrap { max-width: 900px; margin: 0 auto; padding: 36px 32px 44px; }
+.back { font-size: 13px; color: #999; }
+.hd { display: flex; justify-content: space-between; align-items: end; margin-top: 14px; }
+.hd h1 { font-size: 24px; }
+.years { display: flex; gap: 26px; margin: 26px 0 0; border-bottom: 1px solid var(--ln); font-size: 14.5px; }
+.years span { padding-bottom: 10px; color: #aaa; }
+.years .on { color: #222; font-weight: 600; border-bottom: 2px solid #222; }
+.meta { color: #888; font-size: 14px; margin: 18px 0 26px; }
+.st { display: grid; grid-template-columns: 180px 120px 1fr; gap: 16px; padding: 13px 0; border-top: 1px solid var(--ln2); font-size: 14.5px; }
+.st:last-of-type { border-bottom: 1px solid var(--ln2); }
+.st .dt { color: #999; }
+.st .m { color: #666; }
+.cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 36px; margin-top: 36px; }
+h3 { font-size: 13px; color: #999; font-weight: 500; margin-bottom: 10px; }
+.cols p { font-weight: 400; font-size: 14px; color: #444; padding: 6px 0; border-top: 1px solid var(--ln2); }
+.cols p .muted { margin-right: 8px; }
+</style></head>
+<body><div class="stage"><p class="cap">3 · 업무 노트</p><div class="screen">
+  <div class="top"><b>업무 타임라인</b><span class="mine"><span class="blue">2학기 기말고사</span><span class="blue">학년말 성적 처리</span><span class="teal">학교교육계획 수립</span><span class="yellow">예산 집행 점검</span></span><span class="sp"></span><a href="#">편집</a><a href="#">찾기</a></div>
+  <div class="wrap">
+    <span class="back">← 처음</span>
+    <div class="hd"><h1 class="blue dot">학년말 성적 처리</h1><a class="link" href="#">출력</a></div>
+    <div class="years"><span>2026</span><span class="on">2025</span><span>2024</span><span>2023</span></div>
+    <p class="meta">12. 15 – 1. 9 · 26일 · 김○○</p>
+    <div class="st"><span>성적 입력 확인</span><span class="dt">12.15 – 12.17</span><span class="m">입력 마감일 12.16 공지</span></div>
+    <div class="st"><span>성적 산출·검증</span><span class="dt">12.18 – 12.26</span><span class="m">교과 확인 지연, 2일 연장</span></div>
+    <div class="st"><span>담임 확인</span><span class="dt">1.5 – 1.7</span><span class="m">확인서 출력 후 서명</span></div>
+    <div class="st"><span>최종 마감</span><span class="dt">1.9</span><span class="m">나이스 마감, 교감 결재</span></div>
+    <div class="cols">
+      <div><h3>공문</h3><p><span class="muted">12.17</span>학년말 성적 처리 일정 안내</p><p><span class="muted">12.8</span>학업성적관리 점검 안내</p></div>
+      <div><h3>파일</h3><p>담임 확인서.hwp</p><p>성적 처리 일정표.xlsx</p></div>
+      <div><h3>주의</h3><p>일정은 11월 말에 공지</p><p>담임 확인은 방학 전에</p></div>
+    </div>
+  </div>
+</div></div></body></html>

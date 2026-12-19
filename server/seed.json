@@ -1,0 +1,688 @@
+{
+  "version": 1,
+  "note": "예시 데이터입니다. 실제 학교 일정과 다를 수 있습니다.",
+  "tasks": [
+    {
+      "key": "grade-yearend",
+      "name": "학년말 성적 처리",
+      "category": "교무·학사",
+      "startMonth": 12,
+      "endMonth": 1,
+      "notes": "2학기 성적을 확정하고 학년말 성적을 마감합니다.",
+      "steps": [
+        {
+          "name": "성적 입력 확인",
+          "days": 3
+        },
+        {
+          "name": "성적 산출·검증",
+          "days": 5
+        },
+        {
+          "name": "담임 확인",
+          "days": 2
+        },
+        {
+          "name": "최종 마감",
+          "days": 1
+        }
+      ]
+    },
+    {
+      "key": "record-close",
+      "name": "생활기록부 마감",
+      "category": "교무·학사",
+      "startMonth": 2,
+      "endMonth": 2,
+      "notes": "학년도 학교생활기록부를 점검하고 마감합니다.",
+      "steps": [
+        {
+          "name": "영역별 입력 점검",
+          "days": 5
+        },
+        {
+          "name": "담임·교과 교차 점검",
+          "days": 3
+        },
+        {
+          "name": "오류 수정",
+          "days": 3
+        },
+        {
+          "name": "학년도 마감",
+          "days": 1
+        }
+      ]
+    },
+    {
+      "key": "afterschool",
+      "name": "방과후학교 운영",
+      "category": "교무·학사",
+      "startMonth": 2,
+      "endMonth": 3,
+      "notes": "방과후학교 강좌 개설, 수강 신청, 강사 확인을 합니다.",
+      "steps": [
+        {
+          "name": "수요 조사",
+          "days": 5
+        },
+        {
+          "name": "강좌 개설·강사 확인",
+          "days": 7
+        },
+        {
+          "name": "수강 신청 받기",
+          "days": 5
+        },
+        {
+          "name": "운영 시작 안내",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "mid1",
+      "name": "1학기 중간고사",
+      "category": "교무·학사",
+      "startMonth": 4,
+      "endMonth": 4,
+      "notes": "출제, 검토, 인쇄, 시행, 성적 처리를 합니다.",
+      "steps": [
+        {
+          "name": "출제 계획 안내",
+          "days": 2
+        },
+        {
+          "name": "문항 출제·검토",
+          "days": 10
+        },
+        {
+          "name": "인쇄·보안 관리",
+          "days": 3
+        },
+        {
+          "name": "시험 시행",
+          "days": 4
+        },
+        {
+          "name": "채점·성적 처리",
+          "days": 5
+        }
+      ]
+    },
+    {
+      "key": "final1",
+      "name": "1학기 기말고사",
+      "category": "교무·학사",
+      "startMonth": 6,
+      "endMonth": 7,
+      "notes": "출제, 검토, 인쇄, 시행, 성적 처리를 합니다.",
+      "steps": [
+        {
+          "name": "출제 계획 안내",
+          "days": 2
+        },
+        {
+          "name": "문항 출제·검토",
+          "days": 10
+        },
+        {
+          "name": "인쇄·보안 관리",
+          "days": 3
+        },
+        {
+          "name": "시험 시행",
+          "days": 4
+        },
+        {
+          "name": "채점·성적 처리",
+          "days": 5
+        }
+      ]
+    },
+    {
+      "key": "fieldtrip",
+      "name": "현장체험학습",
+      "category": "교무·학사",
+      "startMonth": 5,
+      "endMonth": 6,
+      "notes": "장소 선정, 안전 점검, 학부모 동의를 거쳐 체험학습을 다녀옵니다.",
+      "steps": [
+        {
+          "name": "계획 수립·장소 선정",
+          "days": 7
+        },
+        {
+          "name": "사전 답사·안전 점검",
+          "days": 3
+        },
+        {
+          "name": "학부모 동의·안내",
+          "days": 5
+        },
+        {
+          "name": "체험학습 실시",
+          "days": 1
+        },
+        {
+          "name": "결과 보고",
+          "days": 3
+        }
+      ]
+    },
+    {
+      "key": "mid2",
+      "name": "2학기 중간고사",
+      "category": "교무·학사",
+      "startMonth": 10,
+      "endMonth": 10,
+      "notes": "출제, 검토, 인쇄, 시행, 성적 처리를 합니다.",
+      "steps": [
+        {
+          "name": "출제 계획 안내",
+          "days": 2
+        },
+        {
+          "name": "문항 출제·검토",
+          "days": 10
+        },
+        {
+          "name": "인쇄·보안 관리",
+          "days": 3
+        },
+        {
+          "name": "시험 시행",
+          "days": 4
+        },
+        {
+          "name": "채점·성적 처리",
+          "days": 5
+        }
+      ]
+    },
+    {
+      "key": "final2",
+      "name": "2학기 기말고사",
+      "category": "교무·학사",
+      "startMonth": 12,
+      "endMonth": 12,
+      "notes": "출제, 검토, 인쇄, 시행, 성적 처리를 합니다.",
+      "steps": [
+        {
+          "name": "출제 계획 안내",
+          "days": 2
+        },
+        {
+          "name": "문항 출제·검토",
+          "days": 10
+        },
+        {
+          "name": "인쇄·보안 관리",
+          "days": 3
+        },
+        {
+          "name": "시험 시행",
+          "days": 4
+        },
+        {
+          "name": "채점·성적 처리",
+          "days": 5
+        }
+      ]
+    },
+    {
+      "key": "school-plan",
+      "name": "학교교육계획 수립",
+      "category": "교육과정",
+      "startMonth": 1,
+      "endMonth": 2,
+      "notes": "새 학년도 학교교육계획서를 만듭니다.",
+      "steps": [
+        {
+          "name": "부서별 계획 취합",
+          "days": 7
+        },
+        {
+          "name": "초안 작성",
+          "days": 5
+        },
+        {
+          "name": "협의회 검토",
+          "days": 3
+        },
+        {
+          "name": "학교운영위원회 심의",
+          "days": 1
+        },
+        {
+          "name": "계획서 배부",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "curriculum-review",
+      "name": "교육과정 평가 및 편성 준비",
+      "category": "교육과정",
+      "startMonth": 7,
+      "endMonth": 8,
+      "notes": "올해 교육과정을 평가하고 다음 학년도 편성을 준비합니다.",
+      "steps": [
+        {
+          "name": "교육과정 평가 설문",
+          "days": 7
+        },
+        {
+          "name": "교과 협의회 의견 수렴",
+          "days": 7
+        },
+        {
+          "name": "편성안 초안",
+          "days": 5
+        },
+        {
+          "name": "교육과정위원회 협의",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "credit-choice",
+      "name": "고교학점제 과목 선택",
+      "category": "교육과정",
+      "startMonth": 8,
+      "endMonth": 9,
+      "notes": "학생 과목 선택 안내와 수강 신청을 진행합니다.",
+      "steps": [
+        {
+          "name": "선택 과목 안내 자료 준비",
+          "days": 5
+        },
+        {
+          "name": "학생·학부모 설명회",
+          "days": 1
+        },
+        {
+          "name": "1차 수요 조사",
+          "days": 5
+        },
+        {
+          "name": "과목 개설 확정",
+          "days": 3
+        },
+        {
+          "name": "최종 수강 신청",
+          "days": 5
+        }
+      ]
+    },
+    {
+      "key": "violence-edu",
+      "name": "학교폭력예방교육",
+      "category": "생활지도",
+      "startMonth": 3,
+      "endMonth": 4,
+      "notes": "학생·교직원·학부모 대상 학교폭력예방교육을 합니다.",
+      "steps": [
+        {
+          "name": "교육 계획 수립",
+          "days": 3
+        },
+        {
+          "name": "학생 교육 실시",
+          "days": 5
+        },
+        {
+          "name": "교직원·학부모 교육",
+          "days": 5
+        },
+        {
+          "name": "결과 보고",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "violence-survey1",
+      "name": "학교폭력 실태조사 1차",
+      "category": "생활지도",
+      "startMonth": 5,
+      "endMonth": 6,
+      "notes": "교육청 안내에 따라 학생 온라인 실태조사를 합니다.",
+      "steps": [
+        {
+          "name": "조사 안내 공문 확인",
+          "days": 1
+        },
+        {
+          "name": "학생·학부모 안내",
+          "days": 3
+        },
+        {
+          "name": "조사 참여 독려",
+          "days": 10
+        },
+        {
+          "name": "참여율 확인·보고",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "violence-survey2",
+      "name": "학교폭력 실태조사 2차",
+      "category": "생활지도",
+      "startMonth": 11,
+      "endMonth": 11,
+      "notes": "교육청 안내에 따라 학생 온라인 실태조사를 합니다.",
+      "steps": [
+        {
+          "name": "조사 안내 공문 확인",
+          "days": 1
+        },
+        {
+          "name": "학생·학부모 안내",
+          "days": 3
+        },
+        {
+          "name": "조사 참여 독려",
+          "days": 10
+        },
+        {
+          "name": "참여율 확인·보고",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "student-election",
+      "name": "학생자치회 선거",
+      "category": "생활지도",
+      "startMonth": 9,
+      "endMonth": 9,
+      "notes": "학생자치회 임원 선거를 준비하고 진행합니다.",
+      "steps": [
+        {
+          "name": "선거 공고",
+          "days": 2
+        },
+        {
+          "name": "후보 등록·선거 운동",
+          "days": 7
+        },
+        {
+          "name": "투표·개표",
+          "days": 1
+        },
+        {
+          "name": "결과 공고",
+          "days": 1
+        }
+      ]
+    },
+    {
+      "key": "parent-counsel",
+      "name": "학부모 상담 주간",
+      "category": "생활지도",
+      "startMonth": 10,
+      "endMonth": 10,
+      "notes": "담임·교과 학부모 상담을 운영합니다.",
+      "steps": [
+        {
+          "name": "상담 주간 안내",
+          "days": 3
+        },
+        {
+          "name": "상담 신청 받기",
+          "days": 5
+        },
+        {
+          "name": "상담 일정 배정",
+          "days": 2
+        },
+        {
+          "name": "상담 실시",
+          "days": 5
+        },
+        {
+          "name": "결과 정리",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "safety-check",
+      "name": "학교 안전점검",
+      "category": "안전·보건",
+      "startMonth": 3,
+      "endMonth": 4,
+      "notes": "시설·교실·실험실 등 학교 안전점검을 합니다.",
+      "steps": [
+        {
+          "name": "점검 계획 수립",
+          "days": 2
+        },
+        {
+          "name": "구역별 점검",
+          "days": 5
+        },
+        {
+          "name": "위험 요소 조치",
+          "days": 7
+        },
+        {
+          "name": "결과 보고",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "college-guide",
+      "name": "대입 진학 지도",
+      "category": "진로진학",
+      "startMonth": 6,
+      "endMonth": 9,
+      "notes": "수시 지원 전략 상담과 서류 준비를 돕습니다.",
+      "steps": [
+        {
+          "name": "진학 설명회",
+          "days": 1
+        },
+        {
+          "name": "개별 상담",
+          "days": 20
+        },
+        {
+          "name": "자기소개·서류 점검",
+          "days": 10
+        },
+        {
+          "name": "원서 접수 안내",
+          "days": 5
+        }
+      ]
+    },
+    {
+      "key": "suneung-guide",
+      "name": "수능 대비 진학 지도",
+      "category": "진로진학",
+      "startMonth": 10,
+      "endMonth": 11,
+      "notes": "수능 응시 안내와 정시 지원 상담을 합니다.",
+      "steps": [
+        {
+          "name": "수능 응시 안내",
+          "days": 3
+        },
+        {
+          "name": "수험표 배부·유의사항 교육",
+          "days": 2
+        },
+        {
+          "name": "가채점·정시 상담 준비",
+          "days": 5
+        },
+        {
+          "name": "정시 상담",
+          "days": 7
+        }
+      ]
+    },
+    {
+      "key": "summer-duty",
+      "name": "여름방학 근무 계획",
+      "category": "행정·예산",
+      "startMonth": 7,
+      "endMonth": 7,
+      "notes": "방학 중 교직원 근무 계획을 세웁니다.",
+      "steps": [
+        {
+          "name": "근무 희망 조사",
+          "days": 3
+        },
+        {
+          "name": "근무표 작성",
+          "days": 3
+        },
+        {
+          "name": "결재·안내",
+          "days": 2
+        }
+      ]
+    },
+    {
+      "key": "budget-check",
+      "name": "예산 집행 점검",
+      "category": "행정·예산",
+      "startMonth": 11,
+      "endMonth": 12,
+      "notes": "부서별 예산 집행 현황을 점검하고 정리합니다.",
+      "steps": [
+        {
+          "name": "부서별 집행 현황 확인",
+          "days": 5
+        },
+        {
+          "name": "미집행 예산 조정",
+          "days": 5
+        },
+        {
+          "name": "집행 마감 안내",
+          "days": 2
+        },
+        {
+          "name": "정산 자료 정리",
+          "days": 5
+        }
+      ]
+    },
+    {
+      "key": "graduation",
+      "name": "졸업식 준비",
+      "category": "기타",
+      "startMonth": 2,
+      "endMonth": 2,
+      "notes": "졸업식 계획, 시상, 식순, 장소 준비를 합니다.",
+      "steps": [
+        {
+          "name": "졸업식 계획 수립",
+          "days": 3
+        },
+        {
+          "name": "시상 대상자 확정",
+          "days": 5
+        },
+        {
+          "name": "식순·장소 준비",
+          "days": 5
+        },
+        {
+          "name": "졸업식 진행",
+          "days": 1
+        }
+      ]
+    },
+    {
+      "key": "entrance",
+      "name": "입학식 및 학급 편성",
+      "category": "기타",
+      "startMonth": 2,
+      "endMonth": 3,
+      "notes": "신입생 학급 편성과 입학식을 준비합니다.",
+      "steps": [
+        {
+          "name": "신입생 명단 확인",
+          "days": 3
+        },
+        {
+          "name": "학급 편성",
+          "days": 5
+        },
+        {
+          "name": "입학식 준비",
+          "days": 5
+        },
+        {
+          "name": "입학식 진행",
+          "days": 1
+        }
+      ]
+    },
+    {
+      "key": "parent-meeting",
+      "name": "학부모 총회",
+      "category": "기타",
+      "startMonth": 3,
+      "endMonth": 4,
+      "notes": "학교 교육 설명과 학부모회 구성을 위한 총회를 엽니다.",
+      "steps": [
+        {
+          "name": "총회 계획·안내문 발송",
+          "days": 5
+        },
+        {
+          "name": "자료 준비",
+          "days": 5
+        },
+        {
+          "name": "총회 진행",
+          "days": 1
+        },
+        {
+          "name": "학부모회 구성 안내",
+          "days": 3
+        }
+      ]
+    },
+    {
+      "key": "festival",
+      "name": "학교 축제",
+      "category": "기타",
+      "startMonth": 10,
+      "endMonth": 10,
+      "notes": "학생 축제 기획, 공연·부스 준비, 행사 진행을 합니다.",
+      "steps": [
+        {
+          "name": "축제 계획 수립",
+          "days": 5
+        },
+        {
+          "name": "공연·부스 신청 받기",
+          "days": 7
+        },
+        {
+          "name": "리허설·안전 점검",
+          "days": 3
+        },
+        {
+          "name": "축제 진행",
+          "days": 1
+        },
+        {
+          "name": "결과 정리",
+          "days": 2
+        }
+      ]
+    }
+  ]
+}

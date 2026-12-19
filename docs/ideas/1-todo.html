@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>아이디어 1 · 이번 달 할 일 한 장</title><link rel="stylesheet" href="ideas.css">
+<style>
+.wrap { max-width: 1100px; margin: 0 auto; padding: 28px 24px 40px; display: grid; grid-template-columns: 1fr 300px; gap: 28px; }
+.hello { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; }
+.hello h1 { font-size: 30px; }
+.hello .date { font-size: 18px; color: #5b6470; }
+.sum { font-size: 22px; margin-bottom: 14px; }
+.sum b { color: #1d4ed8; }
+.card { background: #fff; border-radius: 18px; padding: 22px 24px; margin-bottom: 16px; border-left: 10px solid var(--c); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+.card h2 { font-size: 24px; display: flex; align-items: center; gap: 10px; }
+.when { font-size: 15px; background: var(--bg); color: #1f2328; border-radius: 8px; padding: 2px 10px; font-weight: 600; }
+.bar { height: 12px; background: #eef0f3; border-radius: 99px; margin: 14px 0 6px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--c); border-radius: 99px; }
+.next { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; background: #f7f8fa; border-radius: 14px; padding: 14px 16px; }
+.next .label { font-size: 15px; color: #5b6470; }
+.next .step { font-size: 21px; font-weight: 700; }
+.done { background: #fff; border-radius: 14px; padding: 14px 20px; color: #5b6470; display: flex; justify-content: space-between; margin-bottom: 16px; }
+.done b { color: #15803d; }
+.soon h3 { font-size: 18px; margin: 18px 0 10px; }
+.soon .mini { background: #fff; border-radius: 14px; padding: 14px 18px; border-left: 8px solid var(--c); display: flex; justify-content: space-between; align-items: center; }
+aside .note { background: #fffbea; border: 1px solid #f2d48a; border-radius: 16px; padding: 18px; }
+aside h3 { font-size: 18px; margin-bottom: 10px; }
+aside li { margin: 8px 0; font-size: 15.5px; }
+aside ul { padding-left: 18px; margin: 0; }
+.all { display: block; text-align: center; margin-top: 18px; font-size: 16px; color: #1d4ed8; }
+</style></head>
+<body><span class="tag">아이디어 1 · 이번 달 할 일 한 장</span>
+<div class="wrap">
+  <div class="hello"><h1>선생님, 이번 달엔 이것만 하시면 돼요</h1><span class="date">2026년 12월 19일 (토)</span></div>
+  <main>
+    <p class="sum">12월 업무 <b>3개</b> 중 <b>1개</b> 끝났어요. 남은 건 2개예요.</p>
+
+    <article class="card blue">
+      <h2>2학기 기말고사 <span class="when">12월</span></h2>
+      <div class="bar"><i style="width:40%"></i></div>
+      <span class="muted">5단계 중 2단계 끝</span>
+      <div class="next">
+        <div><div class="label">지금 할 차례</div><div class="step">3. 인쇄·보안 관리 <span class="muted" style="font-size:16px;font-weight:400">(보통 3일)</span></div></div>
+        <button class="btn btn-big btn-ok">✓ 끝냈어요</button>
+      </div>
+    </article>
+
+    <article class="card blue">
+      <h2>학년말 성적 처리 <span class="when">12월 ~ 1월</span></h2>
+      <div class="bar"><i style="width:0%"></i></div>
+      <span class="muted">아직 시작 전 · 작년엔 12월 15일에 시작했어요</span>
+      <div class="next">
+        <div><div class="label">첫 단계</div><div class="step">1. 성적 입력 확인 <span class="muted" style="font-size:16px;font-weight:400">(보통 3일)</span></div></div>
+        <button class="btn btn-big btn-go">시작하기</button>
+      </div>
+    </article>
+
+    <div class="done"><span><b>✓ 예산 집행 점검</b> — 12월 16일에 끝냈어요</span><a href="#" style="color:#5b6470">다시 보기</a></div>
+
+    <section class="soon">
+      <h3>다음 달에 시작해요</h3>
+      <div class="mini teal"><span><b>학교교육계획 수립</b> <span class="muted">· 1월 ~ 2월 · 5단계</span></span><button class="btn">미리 보기</button></div>
+    </section>
+    <a class="all" href="#">한 해 전체 업무 보기 →</a>
+  </main>
+  <aside>
+    <div class="note">
+      <h3>📒 작년 이맘때 나는</h3>
+      <ul>
+        <li><b>12월 12일</b> 2학기 기말고사 끝냄</li>
+        <li><b>12월 15일</b> 학년말 성적 처리 시작<br><span class="muted">"교과별 성적 확인이 늦어 이틀 연장"</span></li>
+        <li><b>12월 17일</b> 공문: 학업성적관리 점검 안내</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+</body></html>

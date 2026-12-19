@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보일랑</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="#/home">보일랑</a>
+    <nav id="mine" class="mine" aria-label="맡은 업무"></nav>
+    <span class="sp"></span>
+    <a href="#/ideas" class="toplink">의견<span id="ideaCount" class="count"></span></a>
+    <a href="#/pick" class="toplink">편집</a>
+    <button type="button" id="findBtn" class="toplink linkbtn">찾기</button>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <main id="view" class="view"></main>
+</div>
+<script src="common.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

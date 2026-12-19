@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>1단계 · 내 업무 고르기</title><link rel="stylesheet" href="flow.css"><script src="flow.js"></script>
+<style>
+.pick { max-width: 900px; margin: 0 auto; padding: 34px 20px 0; }
+.pick h1 { font-size: 30px; }
+.pick .sub { font-size: 17px; color: #5b6470; margin: 6px 0 18px; }
+.find { background: #fff; border: 1.5px solid #cbd2da; border-radius: 12px; padding: 12px 16px; color: #8a8f98; font-size: 17px; }
+.grp { font-weight: 800; color: #374151; margin: 20px 0 8px; font-size: 15.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { padding: 9px 16px; font-size: 16.5px; border-radius: 10px; position: relative; }
+.chip.task { background: #fff; }
+.chip.on { background: var(--bg); font-weight: 700; border-color: color-mix(in srgb, var(--c) 70%, white); }
+.chip.on::before { content: "✓ "; color: var(--c); font-weight: 900; }
+.foot { position: sticky; bottom: 0; margin-top: 26px; background: #fff; border-top: 1px solid #e5e7eb; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+.foot .note { color: #5b6470; font-size: 15px; }
+</style></head>
+<body><div class="stage">
+  <div class="step-title"><span class="n">1단계 · 처음 한 번만</span><h1>내 업무 고르기</h1></div>
+  <div class="screen">
+    <div class="bar"><h2>업무 타임라인</h2><span class="sp"></span></div>
+    <div class="pick">
+      <h1>올해 어떤 업무를 맡으셨나요?</h1>
+      <p class="sub">고른 업무의 <b>작년 기록</b>을 먼저 보여 드려요. 나중에 언제든 바꿀 수 있어요.</p>
+      <div class="find">🔍 업무 이름으로 찾기 (예: 성적, 축제)</div>
+      <div class="grp">교무·학사</div>
+      <div class="chips"><span class="chip task blue on">2학기 기말고사</span><span class="chip task blue on">학년말 성적 처리</span><span class="chip task blue">1학기 중간고사</span><span class="chip task blue">1학기 기말고사</span><span class="chip task blue">생활기록부 마감</span><span class="chip task blue">현장체험학습</span></div>
+      <div class="grp">교육과정</div>
+      <div class="chips"><span class="chip task teal on">학교교육계획 수립</span><span class="chip task teal">교육과정 평가 및 편성 준비</span><span class="chip task teal">고교학점제 과목 선택</span></div>
+      <div class="grp">행정·예산</div>
+      <div class="chips"><span class="chip task yellow on">예산 집행 점검</span><span class="chip task yellow">여름방학 근무 계획</span></div>
+      <div class="grp">생활지도 · 안전·보건 · 진로진학 · 기타</div>
+      <div class="chips"><span class="chip task orange">학교폭력예방교육</span><span class="chip task green">학교 안전점검</span><span class="chip task purple">대입 진학 지도</span><span class="chip task gray">졸업식 준비</span><span class="chip task gray">학교 축제</span><span class="chip task gray">＋ 목록에 없는 업무</span></div>
+    </div>
+    <div class="foot"><span class="note">로그인은 없어요. 고른 업무는 이 PC 브라우저가 기억해요.</span><button class="btn btn-go btn-big">4개 골랐어요 · 시작하기</button></div>
+    <span class="co" data-for=".find">1</span>
+    <span class="co" data-for=".chips">2</span>
+    <span class="co" data-for=".foot .btn">3</span>
+  </div>
+  <div class="guide">
+    <div><b class="k">1</b><span>업무 이름을 몇 글자만 쳐도 찾아져요.</span></div>
+    <div><b class="k">2</b><span>맡은 업무를 눌러 ✓ 표시해요. 분류별 색이 앞으로도 그대로 쓰여요.</span></div>
+    <div><b class="k">3</b><span>시작하기를 누르면 바로 내 화면으로 가요. 다음부터는 이 단계 없이 열려요.</span></div>
+    <div><b class="k">+</b><span>목록에 없는 업무는 "＋ 목록에 없는 업무"로 이름만 적어 추가를 요청해요(관리자가 등록).</span></div>
+  </div>
+</div></body></html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>3단계 · 업무 노트</title><link rel="stylesheet" href="flow.css"><script src="flow.js"></script>
+<style>
+.doc { background: #fff; border-radius: 16px; padding: 22px 28px; }
+.dh { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.dh h3 { font-size: 26px; }
+.cat { display: inline-block; margin-top: 6px; padding: 2px 10px; font-weight: 600; font-size: 14.5px; }
+.back { color: #1d4ed8; font-size: 15px; margin-bottom: 10px; display: inline-block; }
+.years { display: flex; gap: 6px; margin: 18px 0 0; border-bottom: 2px solid #e5e7eb; }
+.years span { padding: 7px 16px; border-radius: 10px 10px 0 0; font-weight: 700; color: #5b6470; }
+.years .on { background: #1f2933; color: #fff; }
+.sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+.sum div { background: #f7f8fa; border-radius: 10px; padding: 8px 12px; } .sum small { display: block; color: #5b6470; font-size: 13px; } .sum b { font-size: 16.5px; }
+h4 { font-size: 18px; margin: 18px 0 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef0f3; } th { background: #f7f8fa; font-size: 14px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 18px; }
+.list div { padding: 6px 0; border-bottom: 1px solid #f1f3f5; font-size: 15px; }
+.tips { background: #fffbea; border: 1px solid #f2d48a; border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+.tips div + div { margin-top: 5px; } .tips small { color: #8a6d1d; }
+</style></head>
+<body><div class="stage">
+  <div class="step-title"><span class="n">3단계 · 자세히 알고 싶을 때</span><h1>업무 노트: 해마다 어떻게 처리했나</h1></div>
+  <div class="screen">
+    <div class="bar"><h2>업무 타임라인</h2><div class="mine">내 업무: <span class="blue">2학기 기말고사</span><span class="blue">학년말 성적 처리</span><span class="teal">학교교육계획 수립</span><span class="yellow">예산 집행 점검</span></div><span class="sp"></span><span class="search">🔍 다른 업무 찾기</span></div>
+    <div class="inner">
+      <div class="doc">
+        <span class="back">← 첫 화면으로</span>
+        <div class="dh"><div><h3>학년말 성적 처리</h3><span class="cat task blue">교무·학사 · 보통 12월 ~ 1월</span></div><div style="display:flex;gap:8px"><button class="btn">🖨 인수인계서로 출력</button><button class="btn btn-go">올해 시작하기</button></div></div>
+        <div class="years"><span>2026 진행 전</span><span class="on">2025</span><span>2024</span><span>2023</span></div>
+        <div class="sum"><div><small>한 기간</small><b>12/15 ~ 1/9</b></div><div><small>걸린 날</small><b>26일</b></div><div><small>담당</small><b>김○○</b></div><div><small>2024년엔</small><b>12/18 ~ 1/12</b></div></div>
+        <h4>어떻게 처리했나</h4>
+        <table><thead><tr><th style="width:190px">단계</th><th style="width:140px">한 날</th><th>메모</th></tr></thead><tbody>
+          <tr><td><b>1. 성적 입력 확인</b></td><td>12/15 ~ 12/17</td><td>교과별 입력 마감일을 12/16로 메신저 공지</td></tr>
+          <tr><td><b>2. 성적 산출·검증</b></td><td>12/18 ~ 12/26</td><td>교과 확인이 늦어 이틀 연장</td></tr>
+          <tr><td><b>3. 담임 확인</b></td><td>1/5 ~ 1/7</td><td>담임 확인서 출력 → 서명</td></tr>
+          <tr><td><b>4. 최종 마감</b></td><td>1/9</td><td>나이스 마감 후 교감 결재</td></tr>
+        </tbody></table>
+        <div class="cols">
+          <div><h4>받은 공문</h4><div class="list"><div>12/17 학년말 성적 처리 일정 안내</div><div>12/8 학업성적관리 점검 안내</div></div></div>
+          <div><h4>쓴 파일</h4><div class="list"><div>📎 담임 확인서(양식).hwp</div><div>📎 성적 처리 일정표.xlsx</div></div></div>
+          <div><h4>해마다 나온 주의할 점</h4><div class="tips"><div>• 교과 확인이 늦어진다 → 11월 말에 공지 <small>(2년 연속)</small></div><div>• 담임 확인은 방학 전에 <small>(2025)</small></div></div></div>
+        </div>
+      </div>
+    </div>
+    <span class="co" data-for=".years">1</span>
+    <span class="co" data-for="table">2</span>
+    <span class="co" data-for=".tips">3</span>
+    <span class="co" data-for=".dh .btn">4</span>
+  </div>
+  <div class="guide">
+    <div><b class="k">1</b><span>연도 탭을 눌러 2024, 2023년에는 어떻게 했는지 넘겨 봐요. 담당자가 바뀌어도 기록은 이어져요.</span></div>
+    <div><b class="k">2</b><span>단계마다 <b>실제로 한 날짜</b>와 메모가 있어서, 올해 언제쯤 무엇을 하면 되는지 알 수 있어요.</span></div>
+    <div><b class="k">3</b><span>여러 해에 걸쳐 나온 주의할 점은 자동으로 모여요. 같은 실수를 되풀이하지 않게요.</span></div>
+    <div><b class="k">4</b><span>업무를 넘겨줄 때는 "인수인계서로 출력"으로 종이 한 장에 담아 드려요.</span></div>
+  </div>
+</div></body></html>

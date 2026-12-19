@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>5단계 · 마무리와 내년</title><link rel="stylesheet" href="flow.css"><script src="flow.js"></script>
+<style>
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+.modal { background: #fff; border-radius: 18px; padding: 24px 26px; box-shadow: 0 16px 40px rgba(0,0,0,.18); }
+.modal h3 { font-size: 23px; }
+.modal .row { display: flex; gap: 10px; margin: 14px 0; }
+.modal .fact { background: #f7f8fa; border-radius: 10px; padding: 8px 14px; } .fact small { display: block; color: #5b6470; font-size: 13px; } .fact b { font-size: 17px; }
+.modal label { font-weight: 700; display: block; margin-top: 10px; }
+.ta { border: 1px solid #cbd2da; border-radius: 10px; padding: 10px 12px; min-height: 76px; margin-top: 6px; font-size: 15.5px; }
+.chk { margin-top: 12px; display: flex; gap: 8px; align-items: center; font-size: 15.5px; }
+.chk i { width: 20px; height: 20px; border-radius: 5px; background: #1d4ed8; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 13px; }
+.acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.next h3 { font-size: 19px; margin-bottom: 4px; }
+.next .lbl { display: inline-block; background: #111827; color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 13.5px; font-weight: 700; margin-bottom: 10px; }
+.ev { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 9px 10px; margin-top: 8px; }
+.ev .d { font-weight: 800; } .ev b { display: block; } .ev small { color: #5b6470; }
+.loop { margin-top: 14px; background: #f7f8fa; border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+.loop b { color: #1d4ed8; }
+</style></head>
+<body><div class="stage">
+  <div class="step-title"><span class="n">5단계 · 업무를 마칠 때</span><h1>한마디 남기면, 내년에 그대로 돌아와요</h1></div>
+  <div class="screen"><div class="inner two">
+    <section class="modal">
+      <h3>🎉 학년말 성적 처리를 마쳤어요</h3>
+      <div class="row"><div class="fact"><small>올해 한 기간</small><b>12/15 ~ 1/8</b></div><div class="fact"><small>걸린 날</small><b>25일 <span class="muted" style="font-size:14px;font-weight:400">(작년보다 1일 빨라요)</span></b></div></div>
+      <label>다음 담당자에게 한마디 <span class="muted" style="font-weight:400">(안 적어도 돼요)</span></label>
+      <div class="ta">11월 말에 일정 공지했더니 연장 없이 끝났어요. 담임 확인서는 방학식 전날 걷기!</div>
+      <label>내 이름 <span class="muted" style="font-weight:400">(기록에 표시, 안 적어도 돼요)</span></label>
+      <div class="ta" style="min-height:0">이○○</div>
+      <div class="chk"><i>✓</i> 내년 이맘때 "작년 이맘때"에 보여 주기</div>
+      <div class="acts"><button class="btn">나중에</button><button class="btn btn-go btn-big">마치기</button></div>
+    </section>
+    <section class="panel next">
+      <span class="lbl">미리 보기 · 2027년 12월 19일의 첫 화면</span>
+      <h3>작년 이맘때</h3>
+      <p class="muted">2026년 12월 5일 ~ 2027년 1월 2일</p>
+      <div class="ev task blue"><span class="d">12/15</span><span><small>시작 · 25일 걸림 · 이○○</small><b>학년말 성적 처리</b></span></div>
+      <div class="ev task blue"><span class="d">12/17</span><span><small>공문 받음</small><b>학년말 성적 처리 일정 안내</b></span></div>
+      <div class="ev task blue"><span class="d">12/18</span><span><small>단계 끝냄</small><b>성적 산출·검증</b></span></div>
+      <div class="loop">💬 "11월 말에 일정 공지했더니 연장 없이 끝났어요…"<br><br>이렇게 <b>올해 누른 버튼과 메모가 그대로 내년의 "작년 기록"</b>이 돼요. 따로 정리할 일이 없어요.</div>
+    </section>
+  </div>
+  <span class="co" data-for=".modal h3">1</span>
+  <span class="co" data-for=".ta">2</span>
+  <span class="co" data-for=".next .lbl">3</span>
+  </div>
+  <div class="guide">
+    <div><b class="k">1</b><span>마지막 단계를 끝내면 마무리 창이 떠요. 기간과 걸린 날은 저절로 계산돼요.</span></div>
+    <div><b class="k">2</b><span>다음 담당자에게 한마디만 남기면 끝이에요. 이름은 적고 싶을 때만.</span></div>
+    <div><b class="k">3</b><span>내년 같은 날, 첫 화면 "작년 이맘때"에 올해 기록이 그대로 나와요. 1년 동안 버튼만 눌러도 인수인계서가 저절로 만들어져요.</span></div>
+    <div><b class="k">↺</b><span>그다음 해부터는 2단계 → 4단계 → 5단계를 되풀이해요.</span></div>
+  </div>
+</div></body></html>

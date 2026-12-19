@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>시안 A · 작년 이맘때 + 처리 기록</title><link rel="stylesheet" href="../ideas/ideas.css">
+<style>
+.top { background: #1f2933; color: #fff; }
+.top-in { max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.top h1 { font-size: 21px; margin-right: 10px; }
+.mine { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 15px; }
+.mine span { background: #334155; border-radius: 999px; padding: 4px 12px; }
+.mine span::before { content: "●"; color: var(--c); margin-right: 6px; }
+.mine a { color: #93c5fd; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 22px 24px 40px; display: grid; grid-template-columns: 400px 1fr; gap: 22px; align-items: start; }
+.panel { background: #fff; border-radius: 18px; padding: 20px 22px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.panel h2 { font-size: 21px; }
+.range { color: #5b6470; font-size: 15px; margin: 4px 0 12px; }
+.toggle { display: inline-flex; border: 1px solid #d6dbe1; border-radius: 10px; overflow: hidden; margin-bottom: 12px; font-size: 15px; }
+.toggle span { padding: 5px 14px; } .toggle .on { background: #1f2933; color: #fff; font-weight: 700; }
+.ev { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 10px 10px; border-radius: 12px; align-items: start; }
+.ev + .ev { margin-top: 2px; }
+.ev .d { font-weight: 800; color: #374151; font-size: 15.5px; padding-top: 1px; }
+.ev .t { font-size: 16.5px; }
+.ev .t b { display: block; }
+.ev .t small { color: #5b6470; }
+.ev .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 6px; }
+.ev.sel { background: #eef4ff; outline: 2px solid #93b4ff; }
+.today { margin: 8px 0; text-align: center; font-size: 14px; color: #dc2626; font-weight: 800; border-top: 2px dashed #fca5a5; padding-top: 4px; }
+.head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.head h2 { font-size: 26px; }
+.head .sub { color: #5b6470; margin-top: 4px; }
+.facts { display: flex; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
+.fact { background: #f7f8fa; border-radius: 12px; padding: 10px 16px; }
+.fact small { display: block; color: #5b6470; font-size: 13.5px; }
+.fact b { font-size: 18px; }
+h3 { font-size: 18px; margin: 18px 0 10px; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li { display: grid; grid-template-columns: 28px 200px 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid #eef0f3; align-items: start; }
+.steps li:first-child { border-top: 0; }
+.ok { color: #15803d; font-weight: 800; }
+.steps .when { color: #374151; font-size: 15px; }
+.steps .memo { background: #fffbea; border-radius: 8px; padding: 4px 10px; font-size: 15.5px; }
+.docs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.box { border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; font-size: 15.5px; }
+.box div + div { margin-top: 6px; }
+.handover { background: #effaf2; border: 1px solid #a7dcb7; border-radius: 14px; padding: 14px 16px; margin-top: 16px; }
+.handover b { color: #166534; }
+</style></head>
+<body><span class="tag">시안 A · 작년 이맘때 + 처리 기록</span>
+<header class="top"><div class="top-in">
+  <h1>업무 타임라인</h1>
+  <div class="mine">내 업무: <span class="blue">2학기 기말고사</span><span class="blue">학년말 성적 처리</span><span class="teal">학교교육계획 수립</span><span class="yellow">예산 집행 점검</span><a href="#">바꾸기</a></div>
+</div></header>
+<div class="wrap">
+  <section class="panel">
+    <h2>작년 이맘때</h2>
+    <p class="range">2025년 12월 5일 ~ 2026년 1월 2일 (오늘 앞뒤 2주)</p>
+    <div class="toggle"><span class="on">내 업무만</span><span>학교 전체</span></div>
+    <div class="ev blue"><span class="d">12/8</span><span class="t"><span class="dot"></span>공문 받음<b>2025학년도 학업성적관리 점검 안내</b></span></div>
+    <div class="ev blue"><span class="d">12/12</span><span class="t"><span class="dot"></span>끝냄<b>2학기 기말고사</b></span></div>
+    <div class="ev blue sel"><span class="d">12/15</span><span class="t"><span class="dot"></span>시작<b>학년말 성적 처리</b><small>26일 걸림 · 1월 9일 마감</small></span></div>
+    <div class="ev blue"><span class="d">12/17</span><span class="t"><span class="dot"></span>공문 받음<b>학년말 성적 처리 일정 안내</b></span></div>
+    <div class="today">▲ 올해 오늘(12월 19일)과 같은 날</div>
+    <div class="ev yellow"><span class="d">12/22</span><span class="t"><span class="dot"></span>끝냄<b>예산 집행 점검</b></span></div>
+    <div class="ev teal"><span class="d">12/29</span><span class="t"><span class="dot"></span>시작<b>학교교육계획 수립</b><small>부서별 계획 취합 요청</small></span></div>
+  </section>
+
+  <section class="panel">
+    <div class="head">
+      <div><h2>학년말 성적 처리 — 작년엔 이렇게 했어요</h2><p class="sub">2025학년도 · 담당 김○○ 선생님 기록</p></div>
+      <button class="btn btn-big btn-go">올해 이대로 시작</button>
+    </div>
+    <div class="facts">
+      <div class="fact"><small>한 기간</small><b>12월 15일 ~ 1월 9일</b></div>
+      <div class="fact"><small>걸린 날</small><b>26일</b></div>
+      <div class="fact"><small>올해는</small><b>아직 시작 전</b></div>
+    </div>
+    <h3>처리 순서</h3>
+    <ol class="steps">
+      <li><span class="ok">✓</span><span><b>1. 성적 입력 확인</b><br><span class="when">12/15 ~ 12/17 (3일)</span></span><span class="memo">교과별 입력 마감일을 12/16로 메신저 공지</span></li>
+      <li><span class="ok">✓</span><span><b>2. 성적 산출·검증</b><br><span class="when">12/18 ~ 12/26 (9일)</span></span><span class="memo">교과 확인이 늦어 이틀 연장. 올해는 11월 말에 미리 일정 공지하기</span></li>
+      <li><span class="ok">✓</span><span><b>3. 담임 확인</b><br><span class="when">1/5 ~ 1/7 (3일)</span></span><span class="memo">담임 확인서 양식 배부 → 출력해서 서명 받음</span></li>
+      <li><span class="ok">✓</span><span><b>4. 최종 마감</b><br><span class="when">1/9</span></span><span class="memo">나이스 마감 후 교감 결재</span></li>
+    </ol>
+    <div class="docs">
+      <div><h3>받은 공문</h3><div class="box"><div>12/17 학년말 성적 처리 일정 안내 <span class="muted">(○○교육지원청)</span></div><div>12/8 학업성적관리 점검 안내</div></div></div>
+      <div><h3>쓴 파일</h3><div class="box"><div>📎 담임 확인서(양식).hwp</div><div>📎 성적 처리 일정표.xlsx</div></div></div>
+    </div>
+    <div class="handover">💬 <b>다음 담당자에게</b> — 겨울방학 전에 담임 확인까지 끝내면 1월이 편해요. 교과 협의회 일정과 겹치지 않게 잡으세요.</div>
+  </section>
+</div>
+</body></html>

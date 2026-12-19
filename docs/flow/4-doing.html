@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>4단계 · 올해 하면서 기록하기</title><link rel="stylesheet" href="flow.css"><script src="flow.js"></script>
+<style>
+.grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
+.dh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.dh h3 { font-size: 24px; }
+.prog { height: 10px; background: #eef0f3; border-radius: 99px; margin: 10px 0 4px; overflow: hidden; } .prog i { display: block; height: 100%; width: 25%; background: #2563eb; }
+.st { border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; margin-top: 10px; }
+.st.done { background: #f6fbf7; border-color: #bfe3ca; }
+.st.now { border: 2px solid #93b4ff; background: #fbfdff; }
+.st .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.st h4 { font-size: 17px; }
+.st .last { font-size: 14px; color: #6b7280; margin-top: 4px; }
+.st .last::before { content: "작년: "; font-weight: 700; }
+.input { margin-top: 8px; border: 1px solid #cbd2da; border-radius: 8px; padding: 8px 10px; color: #8a8f98; font-size: 15px; background: #fff; }
+.input.filled { color: #1f2328; }
+.datechip { color: #15803d; font-weight: 700; font-size: 15px; }
+.side h4 { font-size: 17px; margin-bottom: 8px; }
+.side .item { border-bottom: 1px solid #f1f3f5; padding: 7px 0; font-size: 15px; }
+.side .add { margin-top: 10px; display: grid; gap: 6px; }
+.side .f { border: 1px solid #cbd2da; border-radius: 8px; padding: 7px 10px; color: #8a8f98; font-size: 14.5px; background: #fff; }
+.small { font-size: 14px; }
+.fix { margin-top: 14px; font-size: 14.5px; color: #5b6470; }
+.fix a { color: #1d4ed8; }
+</style></head>
+<body><div class="stage">
+  <div class="step-title"><span class="n">4단계 · 올해 업무를 할 때</span><h1>하면서 버튼 하나로 기록하기</h1></div>
+  <div class="screen">
+    <div class="bar"><h2>업무 타임라인</h2><div class="mine">내 업무: <span class="blue">2학기 기말고사</span><span class="blue">학년말 성적 처리</span><span class="teal">학교교육계획 수립</span><span class="yellow">예산 집행 점검</span></div><span class="sp"></span><span class="search">🔍 다른 업무 찾기</span></div>
+    <div class="inner grid">
+      <section class="panel">
+        <div class="dh"><h3>학년말 성적 처리 · 2026 진행 중</h3><span class="muted">12월 15일 시작</span></div>
+        <div class="prog"><i></i></div><span class="muted small">4단계 중 1단계 끝 · 기록은 저절로 저장돼요</span>
+        <div class="st done"><div class="row"><h4>✓ 1. 성적 입력 확인</h4><span class="datechip">12/15 ~ 12/17 끝냄</span></div><div class="input filled">마감일 12/16 공지, 2개 교과 늦게 입력함</div></div>
+        <div class="st now"><div class="row"><h4>2. 성적 산출·검증</h4><button class="btn btn-ok">✓ 오늘 끝냈어요</button></div><div class="last">12/18 ~ 12/26 · 교과 확인 늦어 이틀 연장. 11월 말에 미리 공지하기</div><div class="input">한 줄 메모 (내년 담당자에게 보여요)</div></div>
+        <div class="st"><div class="row"><h4>3. 담임 확인</h4><button class="btn">시작 전</button></div><div class="last">1/5 ~ 1/7 · 담임 확인서 출력 → 서명</div></div>
+        <div class="st"><div class="row"><h4>4. 최종 마감</h4><button class="btn">시작 전</button></div><div class="last">1/9 · 나이스 마감 후 교감 결재</div></div>
+        <p class="fix">우리 학교 순서와 다른가요? <a href="#">단계 고치기 요청</a> (관리자가 확인 후 반영)</p>
+      </section>
+      <aside class="panel side">
+        <h4>📄 받은 공문</h4>
+        <div class="item">12/17 학년말 성적 처리 일정 안내</div>
+        <div class="add"><div class="f">접수일 2026-12-19</div><div class="f">공문 제목</div><div class="f">문서번호 (몰라도 돼요)</div><button class="btn">＋ 공문 추가</button></div>
+        <h4 style="margin-top:18px">📎 쓴 파일</h4>
+        <div class="item">담임 확인서(양식).hwp <span class="muted small">· 작년 것</span></div>
+        <div class="add"><button class="btn">＋ 파일 이름 적어 두기</button></div>
+      </aside>
+    </div>
+    <span class="co" data-for=".st.now .btn">1</span>
+    <span class="co" data-for=".st.now .last">2</span>
+    <span class="co" data-for=".prog">3</span>
+    <span class="co" data-for=".side h4">4</span>
+  </div>
+  <div class="guide">
+    <div><b class="k">1</b><span>한 단계를 마치면 <b>"오늘 끝냈어요"</b>만 누르면 돼요. 날짜는 저절로 적혀요.</span></div>
+    <div><b class="k">2</b><span>단계마다 <b>작년 날짜와 메모</b>가 흐리게 보여서, 보면서 따라 하면 돼요. 한 줄 메모를 남기면 내년 담당자에게 보여요.</span></div>
+    <div><b class="k">3</b><span>저장 버튼은 없어요. 누르고 적는 대로 바로 저장돼요.</span></div>
+    <div><b class="k">4</b><span>관련 공문이 오면 오른쪽에 제목만 적어 두세요. 내년 "작년 이맘때"에 "공문 받음"으로 나와요.</span></div>
+  </div>
+</div></body></html>

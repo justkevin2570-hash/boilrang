@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>2단계 · 첫 화면</title><link rel="stylesheet" href="flow.css"><script src="flow.js"></script>
+<style>
+.grid { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+.panel h3 { font-size: 20px; }
+.range { color: #5b6470; font-size: 14.5px; margin: 2px 0 10px; }
+.tog { display: inline-flex; border: 1px solid #d6dbe1; border-radius: 9px; overflow: hidden; font-size: 14px; margin-bottom: 10px; }
+.tog span { padding: 4px 12px; } .tog .on { background: #1f2933; color: #fff; font-weight: 700; }
+.ev { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 9px 10px; margin-bottom: 7px; }
+.ev .d { font-weight: 800; font-size: 15px; }
+.ev b { display: block; font-size: 16px; }
+.ev small { color: #5b6470; }
+.today { margin: 6px 0 10px; text-align: center; font-size: 13.5px; color: #dc2626; font-weight: 800; border-top: 2px dashed #fca5a5; padding-top: 3px; }
+.head { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+.head h3 { font-size: 23px; }
+.facts { display: flex; gap: 10px; margin: 14px 0; }
+.fact { background: #f7f8fa; border-radius: 10px; padding: 8px 14px; } .fact small { display: block; color: #5b6470; font-size: 13px; } .fact b { font-size: 17px; }
+.steps { list-style: none; padding: 0; margin: 0; }
+.steps li { display: grid; grid-template-columns: 24px 190px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid #eef0f3; font-size: 15.5px; }
+.steps li:first-child { border-top: 0; }
+.ok { color: #15803d; font-weight: 800; }
+.hand { background: #effaf2; border: 1px solid #a7dcb7; border-radius: 12px; padding: 10px 14px; margin-top: 12px; font-size: 15.5px; }
+.more { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+</style></head>
+<body><div class="stage">
+  <div class="step-title"><span class="n">2단계 · 매일 여는 첫 화면</span><h1>작년 이맘때 무엇을 했는지 한눈에</h1></div>
+  <div class="screen">
+    <div class="bar"><h2>업무 타임라인</h2><div class="mine">내 업무: <span class="blue">2학기 기말고사</span><span class="blue">학년말 성적 처리</span><span class="teal">학교교육계획 수립</span><span class="yellow">예산 집행 점검</span><a href="#">바꾸기</a></div><span class="sp"></span><span class="search">🔍 다른 업무 찾기</span></div>
+    <div class="inner grid">
+      <section class="panel">
+        <h3>작년 이맘때</h3>
+        <p class="range">2025년 12월 5일 ~ 2026년 1월 2일</p>
+        <div class="tog"><span class="on">내 업무만</span><span>학교 전체</span></div>
+        <div class="ev task blue"><span class="d">12/8</span><span><small>공문 받음</small><b>학업성적관리 점검 안내</b></span></div>
+        <div class="ev task blue"><span class="d">12/12</span><span><small>끝냄</small><b>2학기 기말고사</b></span></div>
+        <div class="ev task blue sel"><span class="d">12/15</span><span><small>시작 · 26일 걸림</small><b>학년말 성적 처리</b></span></div>
+        <div class="today">▲ 올해 오늘(12월 19일)</div>
+        <div class="ev task yellow"><span class="d">12/22</span><span><small>끝냄</small><b>예산 집행 점검</b></span></div>
+        <div class="ev task teal"><span class="d">12/29</span><span><small>시작</small><b>학교교육계획 수립</b></span></div>
+      </section>
+      <section class="panel">
+        <div class="head"><div><h3>학년말 성적 처리 — 작년엔 이렇게 했어요</h3><p class="muted">2025학년도 · 김○○ 선생님 기록</p></div><button class="btn btn-go btn-big">올해 시작하기</button></div>
+        <div class="facts"><div class="fact"><small>작년에 한 기간</small><b>12/15 ~ 1/9</b></div><div class="fact"><small>걸린 날</small><b>26일</b></div><div class="fact"><small>올해</small><b>아직 시작 전</b></div></div>
+        <ol class="steps">
+          <li><span class="ok">✓</span><span><b>1. 성적 입력 확인</b><br><small class="muted">12/15 ~ 12/17</small></span><span class="memo">교과별 입력 마감일을 12/16로 공지</span></li>
+          <li><span class="ok">✓</span><span><b>2. 성적 산출·검증</b><br><small class="muted">12/18 ~ 12/26</small></span><span class="memo">교과 확인 늦어 이틀 연장. 11월 말에 미리 공지하기</span></li>
+          <li><span class="ok">✓</span><span><b>3. 담임 확인</b><br><small class="muted">1/5 ~ 1/7</small></span><span class="memo">담임 확인서 출력 → 서명</span></li>
+          <li><span class="ok">✓</span><span><b>4. 최종 마감</b><br><small class="muted">1/9</small></span><span class="memo">나이스 마감 후 교감 결재</span></li>
+        </ol>
+        <div class="hand">💬 <b>다음 담당자에게</b> — 겨울방학 전에 담임 확인까지 끝내면 1월이 편해요.</div>
+        <div class="more"><span class="muted">공문 2건 · 파일 2개 · 2024년 기록도 있어요</span><button class="btn">업무 노트 크게 보기 →</button></div>
+      </section>
+    </div>
+    <span class="co" data-for=".bar .mine a" data-pos="right">1</span>
+    <span class="co" data-for=".grid > .panel h3">2</span>
+    <span class="co" data-for=".ev.sel">3</span>
+    <span class="co" data-for=".head .btn">4</span>
+    <span class="co" data-for=".more .btn">5</span>
+  </div>
+  <div class="guide">
+    <div><b class="k">1</b><span>고른 내 업무가 위에 늘 보여요. "바꾸기"로 언제든 고쳐요.</span></div>
+    <div><b class="k">2</b><span>왼쪽은 <b>작년 오늘 앞뒤 2주</b>에 한 일이에요. 시작·끝·공문이 날짜순으로 나와요. "학교 전체"를 누르면 다른 선생님 업무도 보여요.</span></div>
+    <div><b class="k">3</b><span>궁금한 줄을 누르면 오른쪽에 <b>작년에 어떻게 처리했는지</b>가 나와요(단계별 날짜와 메모).</span></div>
+    <div><b class="k">4</b><span>올해 할 차례면 "올해 시작하기"를 눌러요. 작년 순서가 그대로 올해 할 일 목록이 돼요.</span></div>
+    <div><b class="k">5</b><span>더 자세히(여러 해 기록, 공문, 파일)는 "업무 노트 크게 보기"로 열어요.</span></div>
+  </div>
+</div></body></html>

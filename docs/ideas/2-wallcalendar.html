@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>아이디어 2 · 벽걸이 달력</title><link rel="stylesheet" href="ideas.css">
+<style>
+body { background: #e9e4da; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 26px 24px 36px; }
+.sheet { background: #fffdf8; border-radius: 6px; box-shadow: 0 10px 30px rgba(60,40,10,.18); position: relative; padding: 46px 40px 34px; display: grid; grid-template-columns: 1fr 330px; gap: 34px; }
+.rings { position: absolute; top: -14px; left: 0; right: 0; display: flex; justify-content: center; gap: 120px; }
+.rings i { width: 18px; height: 34px; border-radius: 10px; background: linear-gradient(#bbb,#777); }
+.nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+.nav h1 { font-size: 44px; letter-spacing: -1px; }
+.nav h1 small { font-size: 22px; color: #8a7f6c; margin-right: 10px; }
+.arrow { font-size: 18px; color: #6b5e48; background: #f3ede1; border: 0; border-radius: 12px; padding: 10px 16px; }
+.stickers { display: flex; flex-wrap: wrap; gap: 22px; }
+.sticker { width: 230px; min-height: 150px; padding: 18px; background: var(--bg); border-top: 10px solid var(--c); box-shadow: 0 4px 10px rgba(0,0,0,.12); font-size: 21px; font-weight: 700; position: relative; }
+.sticker:nth-child(1) { transform: rotate(-1.5deg); } .sticker:nth-child(2) { transform: rotate(1.2deg); } .sticker:nth-child(3) { transform: rotate(-.6deg); }
+.sticker p { font-size: 15px; font-weight: 400; margin-top: 8px; color: #374151; }
+.sticker .stamp { position: absolute; right: 12px; bottom: 10px; border: 3px solid #15803d; color: #15803d; border-radius: 50%; width: 62px; height: 62px; display: grid; place-items: center; font-size: 15px; transform: rotate(-14deg); font-weight: 800; }
+.sticker.is-done { opacity: .75; }
+.add { width: 230px; min-height: 150px; border: 3px dashed #cfc5b2; display: grid; place-items: center; color: #8a7f6c; font-size: 17px; }
+.notebook { background: repeating-linear-gradient(#fffdf8, #fffdf8 33px, #d9e3f0 34px); border-left: 3px solid #f0b4b4; padding: 8px 18px 18px 22px; font-size: 17px; line-height: 34px; }
+.notebook h2 { font-size: 19px; line-height: 34px; color: #8a4b4b; }
+.notebook .hand { font-family: "Nanum Pen Script", "Gaegu", cursive, "Malgun Gothic"; color: #233a6b; }
+.tabs { display: flex; gap: 4px; margin-top: 18px; justify-content: center; }
+.tabs span { background: #f3ede1; padding: 8px 0; width: 70px; text-align: center; border-radius: 0 0 10px 10px; color: #6b5e48; font-weight: 600; }
+.tabs .on { background: #1d4ed8; color: #fff; }
+.tabs .dotted::after { content: " •"; color: #ea580c; }
+</style></head>
+<body><span class="tag">아이디어 2 · 벽걸이 달력</span>
+<div class="wrap">
+  <div class="sheet">
+    <div class="rings"><i></i><i></i><i></i><i></i></div>
+    <section>
+      <div class="nav">
+        <button class="arrow">◀ 11월</button>
+        <h1><small>2026</small>12월</h1>
+        <button class="arrow">1월 ▶</button>
+      </div>
+      <div class="stickers">
+        <div class="sticker blue">2학기 기말고사<p>5단계 중 2단계 끝<br>다음: 인쇄·보안 관리</p></div>
+        <div class="sticker blue">학년말 성적 처리<p>12월 ~ 1월<br>아직 시작 전</p></div>
+        <div class="sticker yellow is-done">예산 집행 점검<p>11월 ~ 12월</p><span class="stamp">끝!</span></div>
+        <div class="add">＋ 빠진 업무 알려 주기</div>
+      </div>
+    </section>
+    <aside class="notebook">
+      <h2>작년 12월에 적어 둔 메모</h2>
+      <div class="hand">12/12 기말고사 끝 — 인쇄실 예약 2주 전에!</div>
+      <div class="hand">12/15 성적 처리 시작</div>
+      <div class="hand">→ 교과 확인 늦어 이틀 연장됨</div>
+      <div class="hand">12/17 공문: 학업성적관리 점검</div>
+      <div class="hand">12/22 예산 잔액 회수 끝</div>
+      <div class="muted" style="font-size:15px">＋ 올해 메모 쓰기 (내년 12월에 여기 보여요)</div>
+    </aside>
+  </div>
+  <div class="tabs"><span>3월</span><span>4월</span><span>5월</span><span>6월</span><span>7월</span><span>8월</span><span>9월</span><span>10월</span><span>11월</span><span class="on">12월</span><span class="dotted">1월</span><span>2월</span></div>
+</div>
+</body></html>

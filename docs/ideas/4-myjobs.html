@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>아이디어 4 · 내 업무만, 따라 하기</title><link rel="stylesheet" href="ideas.css">
+<style>
+.wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 40px; display: grid; grid-template-columns: 420px 1fr; gap: 26px; align-items: start; }
+.panel { background: #fff; border-radius: 20px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.step0 { font-size: 14px; font-weight: 700; color: #1d4ed8; }
+.panel h1 { font-size: 24px; margin: 4px 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.chip { border: 2px solid #d6dbe1; border-radius: 999px; padding: 8px 14px; font-size: 16px; background: #fff; }
+.chip.on { border-color: var(--c); background: var(--bg); font-weight: 700; }
+.chip.on::before { content: "✓ "; color: var(--c); }
+.group { font-size: 14px; color: #5b6470; margin-top: 16px; font-weight: 700; }
+.mine { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.mine span { background: #fff; border-radius: 12px; padding: 8px 14px; border-left: 6px solid var(--c); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.mine span.cur { outline: 3px solid #93b4ff; }
+.wizard h2 { font-size: 15px; color: #5b6470; }
+.dots { display: flex; gap: 8px; margin: 12px 0 20px; }
+.dots i { flex: 1; height: 10px; border-radius: 99px; background: #e5e7eb; }
+.dots i.ok { background: #16a34a; } .dots i.now { background: #2563eb; }
+.big { font-size: 34px; font-weight: 800; }
+.big small { font-size: 18px; color: #5b6470; font-weight: 400; }
+.how { margin: 16px 0; padding-left: 22px; font-size: 18px; }
+.how li { margin: 6px 0; }
+.tip { background: #fffbea; border: 1px solid #f2d48a; border-radius: 14px; padding: 14px 16px; font-size: 16px; }
+.file { display: inline-flex; gap: 8px; align-items: center; background: #f3f4f6; border-radius: 10px; padding: 8px 12px; margin-top: 12px; font-size: 15.5px; }
+.nav { display: flex; justify-content: space-between; margin-top: 22px; }
+</style></head>
+<body><span class="tag">아이디어 4 · 내 업무만, 따라 하기</span>
+<div class="wrap">
+  <section class="panel">
+    <div class="step0">처음 한 번만</div>
+    <h1>올해 맡은 업무를 골라 주세요</h1>
+    <p class="muted">고른 업무만 화면에 나와요. 언제든 바꿀 수 있어요.</p>
+    <div class="group">교무·학사</div>
+    <div class="chips">
+      <span class="chip blue on">2학기 기말고사</span><span class="chip blue on">학년말 성적 처리</span><span class="chip blue">생활기록부 마감</span><span class="chip blue">현장체험학습</span>
+    </div>
+    <div class="group">교육과정</div>
+    <div class="chips"><span class="chip teal on">학교교육계획 수립</span><span class="chip teal">고교학점제 과목 선택</span></div>
+    <div class="group">행정·예산</div>
+    <div class="chips"><span class="chip yellow on">예산 집행 점검</span><span class="chip yellow">여름방학 근무 계획</span></div>
+    <div class="group">생활지도 · 기타</div>
+    <div class="chips"><span class="chip orange">학교폭력 실태조사</span><span class="chip gray">졸업식 준비</span><span class="chip gray">학교 축제</span></div>
+    <div style="margin-top:22px"><button class="btn btn-big btn-go" style="width:100%">4개 골랐어요 · 시작하기</button></div>
+  </section>
+
+  <section>
+    <div class="mine"><span class="blue cur">2학기 기말고사</span><span class="blue">학년말 성적 처리</span><span class="teal">학교교육계획 수립 <small class="muted">1월</small></span><span class="yellow">✓ 예산 집행 점검</span></div>
+    <div class="panel wizard">
+      <h2>2학기 기말고사 · 따라 하기</h2>
+      <div class="dots"><i class="ok"></i><i class="ok"></i><i class="now"></i><i></i><i></i></div>
+      <div class="big">3단계. 인쇄·보안 관리 <small>보통 3일 걸려요</small></div>
+      <ol class="how">
+        <li>인쇄실에 시험지 인쇄 날짜를 예약해요</li>
+        <li>출제 교사에게 보안 서약서를 받아요</li>
+        <li>인쇄한 시험지는 잠금 보관함에 넣어요</li>
+      </ol>
+      <div class="tip">💡 <b>작년 내 메모</b> — 인쇄실 예약은 2주 전에! 시험 주간엔 자리가 없어요.</div>
+      <div class="file">📎 시험지 보안 서약서(양식).hwp</div>
+      <div class="nav"><button class="btn btn-big">◀ 이전 단계</button><button class="btn btn-big btn-ok">다 했어요 · 다음 ▶</button></div>
+    </div>
+  </section>
+</div>
+</body></html>

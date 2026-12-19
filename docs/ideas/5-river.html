@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>아이디어 5 · 한 줄 타임라인 + 맞아요/달라요</title><link rel="stylesheet" href="ideas.css">
+<style>
+.wrap { max-width: 940px; margin: 0 auto; padding: 24px 24px 40px; }
+.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.head h1 { font-size: 26px; }
+.search { border: 1px solid #cbd2da; background: #fff; border-radius: 12px; padding: 10px 16px; width: 300px; color: #8a8f98; }
+.tl { position: relative; padding-left: 110px; }
+.tl::before { content: ""; position: absolute; left: 86px; top: 0; bottom: 0; width: 4px; background: #d6dbe1; border-radius: 4px; }
+.month { position: absolute; left: 0; width: 70px; text-align: right; font-size: 20px; font-weight: 800; color: #374151; }
+.past { opacity: .55; }
+.item { position: relative; background: #fff; border-radius: 16px; padding: 16px 20px; margin-bottom: 14px; border-left: 8px solid var(--c); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+.item::before { content: ""; position: absolute; left: -33px; top: 22px; width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 3px solid #f4f6f8; }
+.item h2 { font-size: 20px; display: flex; gap: 10px; align-items: center; }
+.item h2 small { font-size: 14px; font-weight: 600; background: var(--bg); padding: 1px 9px; border-radius: 7px; }
+.item .done { color: #15803d; font-size: 15px; }
+.fb { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; color: #5b6470; flex-wrap: wrap; }
+.fb .btn { padding: 6px 14px; font-size: 15px; }
+.fb .yes { border-color: #a7dcb7; background: #effaf2; }
+.now { position: relative; margin: 6px 0 18px; }
+.now::before { content: ""; position: absolute; left: -26px; right: 0; top: 50%; height: 3px; background: #dc2626; }
+.now span { position: relative; margin-left: 16px; background: #dc2626; color: #fff; font-weight: 800; padding: 4px 14px; border-radius: 999px; font-size: 15px; }
+.open { margin-top: 12px; background: #f7f8fa; border-radius: 12px; padding: 14px; }
+.open .ta { background: #fff; border: 1px solid #cbd2da; border-radius: 10px; padding: 12px; min-height: 70px; font-size: 16px; color: #1f2328; }
+.open .row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 14px; color: #5b6470; }
+.gap { height: 4px; }
+</style></head>
+<body><span class="tag">아이디어 5 · 한 줄 타임라인 + 맞아요/달라요</span>
+<div class="wrap">
+  <div class="head"><h1>우리 학교 한 해 업무</h1><div class="search">🔍 업무 찾기</div></div>
+  <div class="tl">
+    <div class="past">
+      <div class="month" style="top:0">11월</div>
+      <div class="item purple"><h2>수능 대비 진학 지도 <small>10~11월</small></h2><div class="done">✓ 11월 20일 끝냄</div></div>
+    </div>
+    <div class="now"><span>지금 · 12월 19일</span></div>
+    <div style="position:relative">
+      <div class="month" style="top:6px">12월</div>
+      <div class="item blue"><h2>2학기 기말고사 <small>12월</small></h2>
+        <div class="muted" style="font-size:15px">5단계 중 2단계 끝 · 다음: 인쇄·보안 관리</div>
+        <div class="fb">이 내용이 우리 학교와 맞나요? <button class="btn yes">👍 맞아요 14</button><button class="btn">✏️ 달라요</button></div>
+      </div>
+      <div class="item blue"><h2>학년말 성적 처리 <small>12~1월</small></h2>
+        <div class="muted" style="font-size:15px">아직 시작 전 · 작년엔 12월 15일 시작</div>
+        <div class="fb">이 내용이 우리 학교와 맞나요? <button class="btn yes">👍 맞아요 9</button><button class="btn" style="background:#fff3c4;border-color:#f2c94c">✏️ 달라요</button></div>
+        <div class="open">
+          <div class="ta">우리 학교는 1월 둘째 주에 마감해요. '담임 확인' 앞에 '교과 협의회 확인(2일)'도 있어요.</div>
+          <div class="row"><span>편하게 적어 주시면 관리자가 보고 고쳐요. 이름은 안 적어도 돼요.</span><button class="btn btn-go">보내기</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="gap"></div>
+    <div style="position:relative">
+      <div class="month" style="top:6px">1월</div>
+      <div class="item teal"><h2>학교교육계획 수립 <small>1~2월</small></h2>
+        <div class="muted" style="font-size:15px">다음 달 시작 · 5단계</div>
+        <div class="fb">이 내용이 우리 학교와 맞나요? <button class="btn yes">👍 맞아요 6</button><button class="btn">✏️ 달라요</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

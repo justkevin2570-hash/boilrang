@@ -1,0 +1,24 @@
+@font-face { font-family: "Pretendard"; src: url("../../fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; font-display: swap; }
+:root { --paper: #fdfbf4; --bg: #ebe7dc; --ln: #ebe5d6; --ln2: #f1ecdf; --hl: #f4efe2; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif; color: #222; background: var(--bg); font-size: 15px; line-height: 1.6; letter-spacing: -0.01em; }
+h1,h2,h3 { margin: 0; font-weight: 600; }
+p { margin: 0; font-weight: 400; }
+.blue{--c:#3b6fd8}.teal{--c:#1f9488}.yellow{--c:#c79a1e}.orange{--c:#d8692e}.green{--c:#3f9a5b}.purple{--c:#7c5bd6}.gray{--c:#8a8f98}
+.stage { max-width: 1200px; margin: 0 auto; padding: 28px 24px 36px; }
+.cap { font-size: 13px; color: #888; margin: 0 0 10px 2px; font-weight: 500; }
+.screen { background: var(--paper); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); overflow: hidden; min-height: 640px; }
+.top { display: flex; align-items: center; gap: 22px; padding: 18px 32px; border-bottom: 1px solid var(--ln); font-size: 14px; color: #666; }
+.top b { color: #222; font-size: 15px; font-weight: 700; }
+.top .mine span { margin-right: 14px; }
+.top .mine span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c); margin-right: 6px; vertical-align: 1px; }
+.top .sp { flex: 1; }
+.top a { color: #999; text-decoration: none; }
+.dot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c); margin-right: 8px; vertical-align: 1px; }
+.muted { color: #999; font-weight: 400; }
+.sub { color: #777; font-weight: 400; }
+.line { border-top: 1px solid var(--ln2); }
+.btn { font: inherit; font-size: 14px; border: 1px solid #ddd5c4; background: transparent; color: #333; border-radius: 6px; padding: 7px 16px; cursor: pointer; }
+.btn-p { background: #222; border-color: #222; color: #fff; }
+.link { color: #888; font-size: 14px; }
+.input { background: #fffefa; border: 1px solid #e6dfcf; border-radius: 6px; padding: 9px 12px; color: #aaa; font-size: 14px; }

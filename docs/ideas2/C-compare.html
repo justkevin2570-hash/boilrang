@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>시안 C · 작년과 올해 나란히</title><link rel="stylesheet" href="../ideas/ideas.css">
+<style>
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 24px 40px; }
+.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+.head h1 { font-size: 27px; }
+.head .r { display: flex; gap: 8px; align-items: center; }
+.toggle { display: inline-flex; border: 1px solid #d6dbe1; border-radius: 10px; overflow: hidden; font-size: 15px; background: #fff; }
+.toggle span { padding: 6px 14px; } .toggle .on { background: #1f2933; color: #fff; font-weight: 700; }
+.chart { background: #fff; border-radius: 18px; padding: 16px 20px 20px; box-shadow: 0 2px 8px rgba(0,0,0,.06); position: relative; }
+.grid { display: grid; grid-template-columns: 200px repeat(5, 1fr); }
+.mh { text-align: center; font-weight: 700; color: #374151; padding: 6px 0; font-size: 15px; border-bottom: 1px solid #e5e7eb; }
+.mh.now { color: #dc2626; }
+.row { display: contents; }
+.name { padding: 12px 8px 12px 0; font-weight: 700; font-size: 16px; border-bottom: 1px solid #f1f3f5; }
+.name small { display: block; font-weight: 400; color: #5b6470; font-size: 13.5px; }
+.lane { grid-column: 2 / -1; position: relative; border-bottom: 1px solid #f1f3f5; height: 70px; }
+.bar { position: absolute; height: 22px; border-radius: 6px; font-size: 13px; line-height: 22px; padding: 0 8px; white-space: nowrap; overflow: hidden; }
+.ly { top: 10px; background: #374151; color: #fff; }
+.ty { top: 38px; background: var(--c); color: #fff; }
+.ty.plan { background: repeating-linear-gradient(45deg, var(--bg), var(--bg) 6px, #fff 6px, #fff 12px); color: #1f2328; border: 2px dashed var(--c); line-height: 18px; }
+.nowline { position: absolute; top: 58px; bottom: 50px; width: 3px; background: #dc2626; }
+.nowline span { position: absolute; bottom: -30px; left: -36px; background: #dc2626; color: #fff; font-size: 13px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.legend { display: flex; gap: 18px; margin-top: 12px; font-size: 14.5px; color: #374151; }
+.legend i { display: inline-block; width: 26px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; }
+h2 { font-size: 21px; margin: 24px 0 12px; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.card { background: #fff; border-radius: 16px; padding: 16px 18px; border: 1.5px solid color-mix(in srgb, var(--c) 32%, white); border-top: 6px solid var(--c); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+.card .d { color: #5b6470; font-size: 14.5px; font-weight: 700; }
+.card h3 { font-size: 19px; margin: 4px 0 8px; }
+.card p { font-size: 15.5px; color: #374151; }
+.card .memo { background: #fffbea; border-radius: 8px; padding: 6px 10px; margin-top: 8px; font-size: 15px; }
+.card .btn { margin-top: 12px; width: 100%; }
+</style></head>
+<body><span class="tag">시안 C · 작년과 올해 나란히</span>
+<div class="wrap">
+  <div class="head">
+    <h1>작년엔 언제 했고, 올해는 어디쯤일까?</h1>
+    <div class="r"><div class="toggle"><span class="on">앞뒤 넉 달</span><span>한 해 전체</span></div><div class="toggle"><span class="on">내 업무 4개</span><span>학교 전체</span></div><button class="btn">내 업무 고르기</button></div>
+  </div>
+
+  <div class="chart">
+    <div class="grid">
+      <div class="mh" style="text-align:left">업무</div>
+      <div class="mh">10월</div><div class="mh">11월</div><div class="mh now">12월</div><div class="mh">1월</div><div class="mh">2월</div>
+
+      <div class="name blue">2학기 기말고사<small>5단계 중 2단계</small></div>
+      <div class="lane blue"><div class="bar ly" style="left:40%;width:7.7%">12/1~12</div><div class="bar ty" style="left:40%;width:11.6%">진행 중</div></div>
+
+      <div class="name blue">학년말 성적 처리<small>시작 전</small></div>
+      <div class="lane blue"><div class="bar ly" style="left:49%;width:16.2%">12/15 ~ 1/9</div><div class="bar ty plan" style="left:49%;width:16.2%">작년 이맘때 시작</div></div>
+
+      <div class="name teal">학교교육계획 수립<small>시작 전</small></div>
+      <div class="lane teal"><div class="bar ly" style="left:58.1%;width:35.5%">12/29 ~ 2/20</div><div class="bar ty plan" style="left:60%;width:40%">1월 ~ 2월 예정</div></div>
+
+      <div class="name yellow">예산 집행 점검<small>✓ 12/16 끝</small></div>
+      <div class="lane yellow"><div class="bar ly" style="left:38%;width:15.5%">11/28 ~ 12/22</div><div class="bar ty" style="left:35.3%;width:14.4%">✓ 11/24~12/16</div></div>
+    </div>
+    <div class="nowline" style="left: calc(20px + 200px + (100% - 240px) * 0.516)"><span>오늘 12/19</span></div>
+    <div class="legend"><span><i style="background:#374151"></i>작년에 실제로 한 기간</span><span><i style="background:#2563eb"></i>올해 한 기간</span><span><i style="border:2px dashed #2563eb;background:#e7efff"></i>올해 할 차례(작년 기준)</span></div>
+  </div>
+
+  <h2>지금 이 무렵, 작년에는</h2>
+  <div class="cards">
+    <div class="card blue"><div class="d">작년 12/15 시작 · 26일 걸림</div><h3>학년말 성적 처리</h3><p>입력 확인 → 산출·검증 → 담임 확인 → 마감</p><div class="memo">교과 확인 늦어 이틀 연장. 11월 말에 일정 공지하기</div><button class="btn btn-go">작년 처리 기록 보기</button></div>
+    <div class="card blue"><div class="d">작년 12/17 · 공문</div><h3>학년말 성적 처리 일정 안내</h3><p>○○교육지원청 · 교육과-12401</p><div class="memo">이 공문 받고 바로 교과별 마감일 공지함</div><button class="btn">공문 기록 보기</button></div>
+    <div class="card teal"><div class="d">작년 12/29 시작</div><h3>학교교육계획 수립</h3><p>부서별 계획 취합 → 초안 → 협의회 → 운영위 심의</p><div class="memo">부서별 취합 요청은 방학 전에 보내야 답이 빨라요</div><button class="btn">작년 처리 기록 보기</button></div>
+  </div>
+</div>
+</body></html>
