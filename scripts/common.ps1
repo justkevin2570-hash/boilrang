@@ -40,6 +40,18 @@ function Get-Port {
 $Port = Get-Port
 $Url = "http://localhost:$Port"
 
+# 방화벽: 로그인 없는 앱이라 같은 서브넷(교내망)의 PC 만 들어오게 연다.
+# 선생님 PC 가 다른 서브넷에 있는 학교는 자료 폴더 config.json 에 "allowOtherSubnets": true 를 넣고 설치(또는 업데이트)를 다시 한다.
+# 학교 PC 는 네트워크가 '공용'으로 잡힌 경우가 많아 프로필은 모두 연다(범위는 주소로 좁힌다). 넓게 열었으면 $true 를 돌려준다.
+function Set-AppFirewall {
+  $c = Read-JsonFile (Join-Path $DataDir "config.json")
+  $wide = [bool]($c -and $c.allowOtherSubnets -eq $true)
+  $remote = if ($wide) { "Any" } else { "LocalSubnet" }
+  Remove-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue
+  New-NetFirewallRule -DisplayName $FirewallRule -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private,Public -RemoteAddress $remote | Out-Null
+  return $wide
+}
+
 function Read-Version([string]$dir = $Root) {
   $v = Read-JsonFile (Join-Path $dir "version.json")
   if ($v) { return $v }

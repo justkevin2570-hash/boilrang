@@ -30,7 +30,7 @@ async function start(t) {
   const put = (name, year, rec) => call('PUT', `/api/records/${idOf(name)}/${year}`, rec);
   const record = async (name, year) => (await call('GET', '/api/records')).records.find((r) => r.taskId === idOf(name) && r.year === year);
   const task = async (name) => (await call('GET', '/api/tasks')).tasks.find((x) => x.name === name);
-  return { base, call, url: (hash) => `${base}/?today=${TODAY}${hash}`, idOf, put, record, task };
+  return { base, call, url: (hash) => `${base}/?today=${TODAY}${hash}`, idOf, put, record, task, dataDir };
 }
 
 const st = (name, start, end, memo = '') => ({ name, start, end, memo, done: !!end });
@@ -343,8 +343,8 @@ ui('관리 화면: 업무를 지우고 되살린다', async (t) => {
   const s = await start(t);
   const { page, errors } = await browserPage(t);
   await page.goto(`${s.base}/admin.html`);
-  await page.getByPlaceholder('비밀번호', { exact: true }).fill('secret-pw');
-  await page.getByPlaceholder('비밀번호 한 번 더', { exact: true }).fill('secret-pw');
+  await page.getByPlaceholder('비밀번호', { exact: true }).fill('secret-pw-123');
+  await page.getByPlaceholder('비밀번호 한 번 더', { exact: true }).fill('secret-pw-123');
   await page.getByRole('button', { name: '정하기', exact: true }).click();
   await page.getByRole('heading', { name: /^업무 목록/ }).waitFor();
   const row = page.locator('.all-row', { hasText: '학교 축제' });
@@ -356,5 +356,28 @@ ui('관리 화면: 업무를 지우고 되살린다', async (t) => {
   await gone.getByRole('button', { name: '되살리기', exact: true }).click();
   await page.locator('.all-row', { hasText: '학교 축제' }).waitFor();
   assert.ok(await s.task('학교 축제'));
+  assert.deepEqual(errors, []);
+});
+
+ui('관리 화면: 예전의 짧은 비밀번호는 안내가 뜨고, 바꾸면 사라진다', async (t) => {
+  const s = await start(t);
+  // admin.json as the older app wrote it (6 characters were enough).
+  const crypto = require('node:crypto');
+  const salt = crypto.randomBytes(16);
+  fs.writeFileSync(path.join(s.dataDir, 'admin.json'), JSON.stringify({ algorithm: 'pbkdf2-sha256', iterations: 1000, salt: salt.toString('hex'), hash: crypto.pbkdf2Sync('abcdef', salt, 1000, 32, 'sha256').toString('hex') }));
+  const { page, errors } = await browserPage(t);
+  await page.goto(`${s.base}/admin.html`);
+  await page.getByPlaceholder('비밀번호', { exact: true }).fill('abcdef');
+  await page.getByRole('button', { name: '들어가기', exact: true }).click();
+  await page.locator('.adm-weak').waitFor();
+  await page.getByRole('button', { name: '비밀번호 바꾸기', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: '비밀번호 바꾸기' });
+  await dlg.getByLabel('지금 비밀번호', { exact: true }).fill('abcdef');
+  await dlg.getByLabel('새 비밀번호', { exact: true }).fill('a-longer-one');
+  await dlg.getByLabel('새 비밀번호 한 번 더', { exact: true }).fill('a-longer-one');
+  await dlg.getByRole('button', { name: '바꾸기', exact: true }).click();
+  await page.getByText('관리 비밀번호를 바꿨습니다.').waitFor();
+  assert.equal(await page.locator('.adm-weak').count(), 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.dataDir, 'admin.json'), 'utf8')).strong, true);
   assert.deepEqual(errors, []);
 });

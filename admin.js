@@ -9,6 +9,7 @@
   const view = document.getElementById('view');
   const logoutBtn = document.getElementById('logout');
   const KEY = 'wt.admin.token';
+  const WEAK = 'wt.admin.weak';
   let token = sessionStorage.getItem(KEY) || '';
 
   const call = (path, opts = {}) => api(path, { ...opts, token }).catch((e) => {
@@ -29,16 +30,46 @@
         const out = await api(configured ? '/api/admin/login' : '/api/admin/setup', { method: 'POST', body: { password: pw.value } });
         token = out.token;
         sessionStorage.setItem(KEY, token);
+        if (out.weak) sessionStorage.setItem(WEAK, '1'); else sessionStorage.removeItem(WEAK);
         main();
       } catch (e) { err.textContent = e.message; }
     };
     [pw, pw2].forEach((x) => x.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }));
     append(view, h('section', { class: 'pick', style: 'max-width:420px' },
       h('h1', {}, configured ? '관리' : '관리 비밀번호 정하기'),
-      !configured && h('p', { class: 'crit' }, '6자 이상 · 처음 한 번만 정합니다'),
+      !configured && h('p', { class: 'crit' }, '10자 이상 · 처음 한 번만 정합니다'),
       pw, !configured && pw2, err,
       h('div', { class: 'foot', style: 'margin-top:20px' }, h('button', { type: 'button', class: 'btn btn-p', onclick: go }, configured ? '들어가기' : '정하기'))));
     pw.focus();
+  }
+
+  function passwordDialog() {
+    const dlg = h('dialog', { class: 'dialog dialog-small', 'aria-label': '비밀번호 바꾸기' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const field = (label, auto) => h('input', { class: 'input', type: 'password', autocomplete: auto, 'aria-label': label, placeholder: label });
+    const cur = field('지금 비밀번호', 'current-password');
+    const pw = field('새 비밀번호', 'new-password');
+    const pw2 = field('새 비밀번호 한 번 더', 'new-password');
+    const err = h('p', { class: 'err', role: 'alert' });
+    const go = async () => {
+      err.textContent = '';
+      if (pw.value !== pw2.value) { err.textContent = '두 새 비밀번호가 다릅니다.'; return; }
+      try {
+        await call('/api/admin/password', { method: 'POST', body: { password: cur.value, newPassword: pw.value } });
+        sessionStorage.removeItem(WEAK);
+        close();
+        WT.banner('관리 비밀번호를 바꿨습니다.', 'success');
+        main();
+      } catch (e) { err.textContent = e.message; }
+    };
+    [cur, pw, pw2].forEach((x) => x.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }));
+    append(dlg, h('h2', {}, '비밀번호 바꾸기'), h('p', { class: 'meta' }, '서버 PC에서만 바꿀 수 있습니다 · 새 비밀번호는 10자 이상'),
+      cur, pw, pw2, err,
+      h('div', { class: 'dialog-actions' }, h('button', { type: 'button', class: 'btn', onclick: close }, '취소'), h('button', { type: 'button', class: 'btn btn-p', onclick: go }, '바꾸기')));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    cur.focus();
   }
 
   const act = async (fn, msg) => {
@@ -57,8 +88,13 @@
     }
     clear(view);
     logoutBtn.hidden = false;
-    const box = h('section', { class: 'ideas adm' }, h('h1', { class: 'page-h' }, '관리'),
+    const box = h('section', { class: 'ideas adm' },
+      h('div', { class: 'page-hd' }, h('h1', { class: 'page-h' }, '관리'),
+        h('button', { type: 'button', class: 'btn', onclick: passwordDialog }, '비밀번호 바꾸기')),
       h('p', { class: 'page-sub' }, '업무는 선생님들이 직접 추가하고 고칩니다. 바뀐 내용은 모두 남아서 업무마다 되돌릴 수 있습니다.'));
+    if (sessionStorage.getItem(WEAK)) {
+      append(box, h('p', { class: 'adm-weak', role: 'status' }, '관리 비밀번호가 10자보다 짧습니다. 서버 PC에서 ‘비밀번호 바꾸기’로 더 길게 바꿔 주세요.'));
+    }
 
     // New default tasks from an app update.
     if (data.offers.length) {

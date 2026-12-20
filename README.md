@@ -4,6 +4,16 @@
 작년에 어떤 업무를 언제, 어떻게 처리했는지 보고, 올해 처리한 기록을 다음 담당자에게 남기는 학교용 웹앱입니다.
 학교마다 서버 PC 한 대에 설치하고, 선생님들은 같은 학교 안에서 브라우저로 접속합니다. 로그인은 없습니다.
 
+![내 업무: 지금 할 일 · 곧 다가올 일 · 올해 끝냄](docs/screens/1-home.png)
+
+![타임라인: 분류별로 끝낸 단계 · 남은 단계 · 시작 전 업무와 오늘 선](docs/screens/3-timeline.png)
+
+<p>
+<img src="docs/screens/2-task.png" alt="업무 페이지: 작년 기록과 올해 진행을 단계마다 나란히" width="49%">
+<img src="docs/screens/4-add-task.png" alt="업무 추가: 비슷한 업무를 알려 주고 단계를 가져옴" width="49%">
+</p>
+<p><img src="docs/screens/5-phone.png" alt="휴대폰: 달별 카드" width="260"></p>
+
 ## 설치(서버 PC 한 대에)
 
 1. [boilrang.zip](https://github.com/justkevin2570-hash/boilrang/releases/latest/download/boilrang.zip)을 받아 아무 곳에나 풉니다.
@@ -11,7 +21,7 @@
    - Node.js가 없으면 저절로 설치합니다.
    - 프로그램은 `C:\Boilrang`, 자료는 `C:\BoilrangData`에 둡니다.
    - PC를 켜면 서버가 저절로 켜집니다(Windows 로그인 없이도). 방화벽 · 절전 · 자동 백업도 맞춥니다.
-3. 설치가 끝나면 관리 화면이 열립니다. **관리 비밀번호를 정합니다**(서버 PC에서만 정할 수 있습니다).
+3. 설치가 끝나면 관리 화면이 열립니다. **관리 비밀번호를 정합니다**(10자 이상, 서버 PC에서만 정할 수 있습니다).
 4. 화면에 나온 `http://(서버 PC 주소):8080`을 선생님들께 안내합니다. 결과는 `C:\Boilrang\설치 결과.txt`에도 있습니다.
 
 바탕화면에 `보일랑` · `보일랑 관리` · `보일랑 업데이트`가 생깁니다.
@@ -45,11 +55,22 @@ GitHub에서 새 버전을 받아 확인값을 검사하고, 이 PC의 자료로
 바뀐 내용은 모두 남아서 `이 업무의 변경 기록`에서 예전 내용으로 되돌립니다(업무마다 최근 50번).
 업무를 지우고 되살리는 일은 관리 화면(`/admin.html`)에서 합니다. 업무를 고쳐도 이미 적은 기록의 단계는 그대로입니다.
 
+## 보안 · 운영 안내
+
+로그인이 없는 앱이라 **학교 안에서만** 쓰도록 만들었습니다.
+
+- **교내망 전용**: 방화벽은 서버 PC와 같은 교내망(서브넷)의 PC만 들어오게 엽니다. 공유기 포트 포워딩 등으로 인터넷에 열지 마세요.
+  - 선생님 PC가 다른 서브넷에 있어 접속이 안 되면 `C:\BoilrangData\config.json`에 `{ "allowOtherSubnets": true }`를 넣고(이미 있으면 그 항목만 더해서) 서버 PC를 다시 켜세요. 켤 때마다 방화벽 규칙을 다시 맞춥니다.
+- **HTTP**: 주소가 `http://`라서 같은 망에서는 오가는 내용을 엿볼 수 있습니다. 관리 비밀번호는 다른 곳에 쓰지 않는 것으로 정하세요.
+- **관리 비밀번호**: 10자 이상입니다. 예전에 짧게 정했다면 관리 화면에 안내가 뜹니다. 서버 PC에서 `비밀번호 바꾸기`로 바꾸면 다른 곳에 로그인된 관리 화면은 모두 로그아웃됩니다. 5번 틀리면 1분 동안 막힙니다.
+- **업데이트**: 새 버전은 이 저장소의 Releases에서 받고 확인값(SHA-256)을 검사합니다. 저장소 계정이 털리면 검사도 소용없으므로 **GitHub 계정에 2단계 인증을 꼭 켜 두세요.**
+- 주소 뒤의 `?today=2026-12-19`는 화면을 그날인 것처럼 보는 시험용입니다. 보이는 날짜만 바뀌고 저장되는 자료와는 상관없습니다.
+
 ## 자료 · 백업
 
 `C:\BoilrangData`
 - `store.json` 업무 목록 · 처리 기록, `uploads\` 올린 파일, `admin.json` 관리 비밀번호(PBKDF2)
-- `config.json` 학교 설정(없으면 기본값). 예: `{ "port": 8090 }` — 업데이트해도 그대로
+- `config.json` 학교 설정(없으면 기본값). 예: `{ "port": 8090, "allowOtherSubnets": true }` — 업데이트해도 그대로
 - `backups\` 매일 12:30 · 17:30(바뀐 것이 있을 때)과 업데이트 직전 백업 ZIP. 가끔 USB에도 복사해 두세요.
 - `logs\` 서버 기록
 
@@ -61,10 +82,13 @@ GitHub에서 새 버전을 받아 확인값을 검사하고, 이 PC의 자료로
 
 ```
 node server/server.js        # http://localhost:8080 (자료: ./data)
-node --test test/api.test.js
+node --test test/api.test.js test/ui.test.js   # 화면 시험은 Playwright 필요
+node test/screens.js                            # README 스크린샷(docs/screens) 다시 찍기
 ```
 
 `main`에 올리면 GitHub Actions가 서버 시험과 Windows 실제 설치 → 업데이트 → 제거 시험을 거친 뒤
 Releases의 `download`에 `boilrang.zip` · `version.json`을 올립니다(`.github/workflows/release.yml`).
+
+라이선스: [MIT](LICENSE). 다른 학교도 자유롭게 쓰고 고칠 수 있습니다.
 
 글꼴: [Pretendard](https://github.com/orioncactus/pretendard) (SIL OFL 1.1, `fonts/Pretendard-LICENSE.txt`).

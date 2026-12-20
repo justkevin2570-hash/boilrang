@@ -330,6 +330,7 @@ a.btn { text-decoration: none; }
 .menu-side { font-size: 12px; color: #7f796d; }
 
 /* 관리 */
+.adm-weak { margin: 0 0 24px; padding: 10px 14px; border-radius: 10px; background: #fdf3e2; color: #7a4a0e; font-size: 14px; }
 .adm-sec { margin-top: 36px; }
 .adm-sec > h2 { font-size: 17px; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .adm-note { font-size: 13px; font-weight: 400; color: #6f6b63; }

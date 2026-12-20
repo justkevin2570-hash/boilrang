@@ -101,9 +101,8 @@ Say "  열림: $Url ($((Read-Version).version))" Green
 
 Step "5. 방화벽 · 절전 · 자동 백업"
 try {
-  Remove-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue
-  New-NetFirewallRule -DisplayName $FirewallRule -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private,Public | Out-Null
-  Say "  방화벽: 교내 PC 에서 $Port 번으로 들어오게 열었습니다" Green
+  if (Set-AppFirewall) { Say "  방화벽: 모든 주소에서 $Port 번으로 들어오게 열었습니다(config.json 의 allowOtherSubnets)" Yellow }
+  else { Say "  방화벽: 같은 교내망(서브넷)의 PC 만 $Port 번으로 들어오게 열었습니다" Green }
 } catch { Say "  방화벽 규칙을 만들지 못했습니다: $($_.Exception.Message)" Yellow }
 powercfg /change standby-timeout-ac 0 2>$null | Out-Null
 powercfg /change hibernate-timeout-ac 0 2>$null | Out-Null

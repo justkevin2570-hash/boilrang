@@ -13,6 +13,9 @@ New-Item -ItemType Directory -Force $LogDir | Out-Null
 $runLog = Join-Path $LogDir "run-server.log"
 function Log([string]$m) { Add-Content -Path $runLog -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" -Encoding UTF8 }
 
+# 방화벽 규칙을 켤 때마다 맞춘다(예전 버전에서 업데이트해도 새 규칙이 들어가게)
+try { if (Set-AppFirewall) { Log "방화벽: 모든 주소(allowOtherSubnets)" } else { Log "방화벽: 같은 교내망(서브넷)만" } } catch { Log "방화벽 규칙을 맞추지 못했습니다: $($_.Exception.Message)" }
+
 $env:DATA_DIR = $DataDir
 $server = Join-Path $Root "server\server.js"
 while ($true) {

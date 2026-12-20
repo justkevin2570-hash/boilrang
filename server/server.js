@@ -23,6 +23,7 @@ const MAX_TASK_VERSIONS = 50;
 const MAX_BODY = 256 * 1024;
 const MAX_UPLOAD = 20 * 1024 * 1024;
 const PBKDF2_ITERATIONS = 200000;
+const MIN_PASSWORD = 10;
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
 const LOGIN_MAX_FAILS = 5;
 const LOGIN_LOCK_MS = 60 * 1000;
@@ -120,7 +121,8 @@ function taskFields(t) {
 }
 const sameTask = (a, b) => JSON.stringify(taskFields(a)) === JSON.stringify(taskFields(b));
 const taskHash = (t) => crypto.createHash('sha256').update(JSON.stringify(taskFields(t))).digest('hex');
-const newId = (prefix) => `${prefix}${crypto.randomBytes(5).toString('hex')}`;
+// 16 random bytes: long enough that nobody can guess one (ids made before were shorter and still work).
+const newId = (prefix) => `${prefix}${crypto.randomBytes(16).toString('hex')}`;
 
 function dateStr(v, label) {
   if (v === undefined || v === null || v === '') return '';
@@ -313,6 +315,31 @@ function createApp(opts = {}) {
   }
   function hashPassword(pw, salt) {
     return crypto.pbkdf2Sync(pw, salt, PBKDF2_ITERATIONS, 32, 'sha256');
+  }
+  /** Save a new admin password. `strong` marks one of the current minimum length (older ones may be shorter). */
+  function saveAdminPassword(pw, createdAt = now()) {
+    const salt = crypto.randomBytes(16);
+    writeJsonAtomic(adminFile, {
+      algorithm: 'pbkdf2-sha256', iterations: PBKDF2_ITERATIONS, salt: salt.toString('hex'),
+      hash: hashPassword(pw, salt).toString('hex'), strong: pw.length >= MIN_PASSWORD, createdAt, changedAt: now(),
+    });
+  }
+  /** Check a password against admin.json, counting failures per address (5 wrong → locked for a minute). */
+  function checkAdminPassword(req, pw) {
+    const ip = req.socket.remoteAddress || '';
+    const f = loginFails.get(ip);
+    if (f && f.until > now()) throw new HttpError(429, '비밀번호를 여러 번 틀렸습니다. 1분 뒤에 다시 해 주세요.');
+    const a = readJson(adminFile);
+    const want = Buffer.from(a.hash, 'hex');
+    const got = crypto.pbkdf2Sync(typeof pw === 'string' ? pw : '', Buffer.from(a.salt, 'hex'), a.iterations || PBKDF2_ITERATIONS, want.length, 'sha256');
+    if (!crypto.timingSafeEqual(want, got)) {
+      // After a lock has expired, counting starts again from zero.
+      const count = (f && !f.until ? f.count : 0) + 1;
+      loginFails.set(ip, { count, until: count >= LOGIN_MAX_FAILS ? now() + LOGIN_LOCK_MS : 0 });
+      throw new HttpError(401, '비밀번호가 맞지 않습니다.');
+    }
+    loginFails.delete(ip);
+    return a;
   }
   function issueToken() {
     const token = crypto.randomBytes(32).toString('hex');
@@ -589,32 +616,30 @@ function createApp(opts = {}) {
       if (adminConfigured()) throw bad('관리자 비밀번호가 이미 정해져 있습니다. 로그인해 주세요.');
       // Only on the server PC itself: nobody else in the school can claim the admin password first.
       if (!isLoopback(req)) throw new HttpError(403, '관리 비밀번호는 서버 PC에서 처음 정합니다. 서버 PC에서 http://localhost:' + config.port + '/admin 을 열어 주세요.');
-      const pw = str(b.password, '비밀번호', 6, 200, { trim: false });
-      const salt = crypto.randomBytes(16);
-      writeJsonAtomic(adminFile, {
-        algorithm: 'pbkdf2-sha256', iterations: PBKDF2_ITERATIONS, salt: salt.toString('hex'),
-        hash: hashPassword(pw, salt).toString('hex'), createdAt: now(),
-      });
-      return send(res, 200, { token: issueToken() });
+      saveAdminPassword(str(b.password, '비밀번호', MIN_PASSWORD, 200, { trim: false }));
+      return send(res, 200, { token: issueToken(), weak: false });
     }
     if (p === '/api/admin/login' && m === 'POST') {
       const b = await body(req);
       if (!adminConfigured()) throw bad('먼저 관리자 비밀번호를 정해 주세요.');
-      const ip = req.socket.remoteAddress || '';
-      const f = loginFails.get(ip);
-      if (f && f.until > now()) throw new HttpError(429, '비밀번호를 여러 번 틀렸습니다. 1분 뒤에 다시 해 주세요.');
-      const pw = typeof b.password === 'string' ? b.password : '';
-      const a = readJson(adminFile);
-      const want = Buffer.from(a.hash, 'hex');
-      const got = crypto.pbkdf2Sync(pw, Buffer.from(a.salt, 'hex'), a.iterations || PBKDF2_ITERATIONS, want.length, 'sha256');
-      if (!crypto.timingSafeEqual(want, got)) {
-        // After a lock has expired, counting starts again from zero.
-        const count = (f && !f.until ? f.count : 0) + 1;
-        loginFails.set(ip, { count, until: count >= LOGIN_MAX_FAILS ? now() + LOGIN_LOCK_MS : 0 });
-        throw new HttpError(401, '비밀번호가 맞지 않습니다.');
-      }
-      loginFails.delete(ip);
-      return send(res, 200, { token: issueToken() });
+      const a = checkAdminPassword(req, b.password);
+      // A password set before the minimum went up is still accepted; it is only marked once it is known to be long enough.
+      let weak = a.strong !== true;
+      if (weak && b.password.length >= MIN_PASSWORD) { writeJsonAtomic(adminFile, { ...a, strong: true }); weak = false; }
+      return send(res, 200, { token: issueToken(), weak });
+    }
+    if (p === '/api/admin/password' && m === 'POST') {
+      requireAdmin(req);
+      const b = await body(req);
+      if (!isLoopback(req)) throw new HttpError(403, '관리 비밀번호는 서버 PC에서만 바꿉니다. 서버 PC에서 http://localhost:' + config.port + '/admin 을 열어 주세요.');
+      const a = checkAdminPassword(req, b.password);
+      const pw = str(b.newPassword, '새 비밀번호', MIN_PASSWORD, 200, { trim: false });
+      saveAdminPassword(pw, a.createdAt);
+      // Everyone else signed in with the old password is signed out.
+      const mine = req.headers['x-admin-token'];
+      for (const t of [...tokens.keys()]) if (t !== mine) tokens.delete(t);
+      log('adminPassword', '관리 비밀번호');
+      return send(res, 200, { ok: true });
     }
     if (p === '/api/admin/logout' && m === 'POST') {
       const token = req.headers['x-admin-token'];
@@ -723,7 +748,7 @@ function createApp(opts = {}) {
       return send(res, 200, { ok: true });
     }
 
-    const known = ['/api/config', '/api/tasks', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/proposals', '/api/admin/tasks', '/api/records'];
+    const known = ['/api/config', '/api/tasks', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/password', '/api/admin/proposals', '/api/admin/tasks', '/api/records'];
     if (known.includes(p) || /^\/api\/(admin\/)?tasks\/[\w-]+(\/history|\/restore)?$/.test(p) || /^\/api\/admin\/(proposals\/[\w-]+\/decision|offers\/[\w-]+)$/.test(p) || /^\/api\/(admin\/)?records\/[\w-]+\/\d{4}(\/files(\/[\w-]+(\/restore)?)?|\/history|\/restore)?$/.test(p) || /^\/api\/files\/[\w-]+$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
     throw new HttpError(404, '없는 주소입니다.');
   }

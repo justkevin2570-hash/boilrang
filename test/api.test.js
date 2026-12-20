@@ -119,8 +119,8 @@ test('admin: setup once, wrong password refused, decisions need a token', async 
   const { call, dataDir } = await start(t);
   assert.equal((await call('GET', '/api/admin/status')).json.configured, false);
   assert.equal((await call('POST', '/api/admin/login', { password: 'whatever' })).status, 400);
-  assert.equal((await call('POST', '/api/admin/setup', { password: '12345' })).status, 400, 'min 6 chars');
-  const setup = await call('POST', '/api/admin/setup', { password: 'secret-pw' });
+  assert.equal((await call('POST', '/api/admin/setup', { password: 'short-pw' })).status, 400, 'min 10 chars');
+  const setup = await call('POST', '/api/admin/setup', { password: 'secret-pw-123' });
   assert.equal(setup.status, 200);
   assert.ok(setup.json.token);
   assert.equal((await call('POST', '/api/admin/setup', { password: 'another-pw' })).status, 400, 'only once');
@@ -129,10 +129,10 @@ test('admin: setup once, wrong password refused, decisions need a token', async 
   assert.equal(saved.algorithm, 'pbkdf2-sha256');
   assert.ok(saved.iterations >= 100000);
   assert.equal(Buffer.from(saved.salt, 'hex').length, 16);
-  assert.ok(!JSON.stringify(saved).includes('secret-pw'), 'no plain text password');
+  assert.ok(!JSON.stringify(saved).includes('secret-pw-123'), 'no plain text password');
 
   assert.equal((await call('POST', '/api/admin/login', { password: 'wrong-pw' })).status, 401);
-  const login = await call('POST', '/api/admin/login', { password: 'secret-pw' });
+  const login = await call('POST', '/api/admin/login', { password: 'secret-pw-123' });
   assert.equal(login.status, 200);
 
   const tid = (await call('GET', '/api/tasks')).json.tasks[0].id;
@@ -146,9 +146,45 @@ test('admin: setup once, wrong password refused, decisions need a token', async 
 
 test('admin login locks for a minute after 5 wrong passwords', async (t) => {
   const { call } = await start(t);
-  await call('POST', '/api/admin/setup', { password: 'secret-pw' });
+  await call('POST', '/api/admin/setup', { password: 'secret-pw-123' });
   for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/api/admin/login', { password: 'nope-nope' })).status, 401);
-  assert.equal((await call('POST', '/api/admin/login', { password: 'secret-pw' })).status, 429);
+  assert.equal((await call('POST', '/api/admin/login', { password: 'secret-pw-123' })).status, 429);
+});
+
+test('admin password: a short one from before still works but is flagged; changing it signs others out', async (t) => {
+  const { call, dataDir } = await start(t);
+  // admin.json as the older app wrote it: 6 characters were enough, no 'strong' mark.
+  const crypto = require('node:crypto');
+  const salt = crypto.randomBytes(16);
+  fs.writeFileSync(path.join(dataDir, 'admin.json'), JSON.stringify({ algorithm: 'pbkdf2-sha256', iterations: 1000, salt: salt.toString('hex'), hash: crypto.pbkdf2Sync('abcdef', salt, 1000, 32, 'sha256').toString('hex'), createdAt: 1 }));
+  const a = await call('POST', '/api/admin/login', { password: 'abcdef' });
+  assert.equal(a.status, 200);
+  assert.equal(a.json.weak, true);
+  const tokA = { 'X-Admin-Token': a.json.token };
+  const tokB = { 'X-Admin-Token': (await call('POST', '/api/admin/login', { password: 'abcdef' })).json.token };
+  assert.equal((await call('POST', '/api/admin/password', { password: 'abcdef', newPassword: 'longer-pw-1' })).status, 401, 'needs a token');
+  assert.equal((await call('POST', '/api/admin/password', { password: 'wrong', newPassword: 'longer-pw-1' }, tokA)).status, 401);
+  assert.equal((await call('POST', '/api/admin/password', { password: 'abcdef', newPassword: 'short-pw' }, tokA)).status, 400);
+  assert.equal((await call('POST', '/api/admin/password', { password: 'abcdef', newPassword: 'longer-pw-1' }, tokA)).status, 200);
+  assert.equal((await call('GET', '/api/admin/tasks', undefined, tokA)).status, 200, 'the one who changed it stays in');
+  assert.equal((await call('GET', '/api/admin/tasks', undefined, tokB)).status, 401, 'everyone else is signed out');
+  assert.equal((await call('POST', '/api/admin/login', { password: 'abcdef' })).status, 401);
+  const b = await call('POST', '/api/admin/login', { password: 'longer-pw-1' });
+  assert.equal(b.json.weak, false);
+  const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'admin.json'), 'utf8'));
+  assert.equal(saved.strong, true);
+  assert.equal(saved.createdAt, 1);
+  assert.equal((await call('GET', '/api/admin/tasks', undefined, tokA)).json.history.at(-1).action, 'adminPassword');
+});
+
+test('new ids are long enough not to be guessed', async (t) => {
+  const { call } = await start(t);
+  const id = (await call('POST', '/api/tasks', { task: sampleTask({ name: '긴 아이디 업무' }), by: '' })).json.task.id;
+  assert.match(id, /^t[0-9a-f]{32}$/);
+  const r = (await call('PUT', `/api/records/${id}/2026`, { rev: 0, ...rec({ steps: [{ name: '준비', start: '', end: '', memo: '', done: false }] }) })).json.record;
+  const f = (await call('POST', `/api/records/${id}/2026/files?name=a.pdf`, 'pdf', { 'Content-Type': 'application/octet-stream' })).json;
+  assert.match(r.id || '', /^(r[0-9a-f]{32})?$/);
+  assert.match(f.record.files[0].id, /^f[0-9a-f]{32}$/);
 });
 
 /** A proposal as the older app (with voting) left it in store.json. */
@@ -160,7 +196,7 @@ function oldProposal(app, over) {
 
 test('proposals left from before: the admin registers, holds or rejects them; voters are never shown', async (t) => {
   const { call, app } = await start(t);
-  const tok = { 'X-Admin-Token': (await call('POST', '/api/admin/setup', { password: 'secret-pw' })).json.token };
+  const tok = { 'X-Admin-Token': (await call('POST', '/api/admin/setup', { password: 'secret-pw-123' })).json.token };
   const decide = (id, action, reason) => call('POST', `/api/admin/proposals/${id}/decision`, { action, reason }, tok);
   const n = oldProposal(app, { task: sampleTask({ name: '새 업무 A' }) });
   const list = await call('GET', '/api/admin/proposals', undefined, tok);
@@ -198,7 +234,7 @@ test('proposals left from before: the admin registers, holds or rejects them; vo
 
 test('admin deletes a task (its records stay) and can restore it; teachers cannot delete', async (t) => {
   const { call } = await start(t);
-  const tok = { 'X-Admin-Token': (await call('POST', '/api/admin/setup', { password: 'secret-pw' })).json.token };
+  const tok = { 'X-Admin-Token': (await call('POST', '/api/admin/setup', { password: 'secret-pw-123' })).json.token };
   const task = (await call('GET', '/api/tasks')).json.tasks.find((x) => x.name === '학교 축제');
   await call('PUT', `/api/records/${task.id}/2025`, rec());
   assert.equal((await call('DELETE', `/api/tasks/${task.id}`)).status, 405);
@@ -251,7 +287,7 @@ test('a newer seed.json never overwrites tasks; changes wait as offers the admin
   const seedFile = path.join(dataDir, 'seed-v2.json');
   fs.writeFileSync(seedFile, JSON.stringify(seed));
   const second = await start(t, { dataDir, seedFile });
-  const tok = { 'X-Admin-Token': (await second.call('POST', '/api/admin/setup', { password: 'secret-pw' })).json.token };
+  const tok = { 'X-Admin-Token': (await second.call('POST', '/api/admin/setup', { password: 'secret-pw-123' })).json.token };
   const tasks = (await second.call('GET', '/api/tasks')).json.tasks;
   assert.equal(tasks.length, 25, 'nothing added directly');
   assert.equal(tasks.find((x) => x.name === '학교 축제').notes, '우리 학교 방식', 'school edit kept');
@@ -265,7 +301,7 @@ test('a newer seed.json never overwrites tasks; changes wait as offers the admin
   await new Promise((r) => { second.app.server.close(r); second.app.server.closeAllConnections(); });
   // Restarting with the same seed does not add them again.
   const third = await start(t, { dataDir, seedFile });
-  const tok3 = { 'X-Admin-Token': (await third.call('POST', '/api/admin/login', { password: 'secret-pw' })).json.token };
+  const tok3 = { 'X-Admin-Token': (await third.call('POST', '/api/admin/login', { password: 'secret-pw-123' })).json.token };
   assert.equal((await third.call('GET', '/api/admin/tasks', undefined, tok3)).json.offers.length, 2);
   assert.equal((await third.call('POST', `/api/admin/offers/${edit.id}`, { action: 'apply' })).status, 401);
   assert.equal((await third.call('POST', `/api/admin/offers/${edit.id}`, { action: 'maybe' }, tok3)).status, 400);
@@ -293,7 +329,7 @@ test('default-list updates that waited as proposals in an older version become o
   store.proposals.push({ id: 'pteacher', type: 'new', targetId: null, proposer: '김교사', task: sampleTask({ name: '선생님 의견' }), status: 'hold', reason: '', createdAt: 2, votes: [] });
   fs.writeFileSync(file, JSON.stringify(store));
   const again = await start(t, { dataDir });
-  const tok = { 'X-Admin-Token': (await again.call('POST', '/api/admin/setup', { password: 'secret-pw' })).json.token };
+  const tok = { 'X-Admin-Token': (await again.call('POST', '/api/admin/setup', { password: 'secret-pw-123' })).json.token };
   assert.deepEqual((await again.call('GET', '/api/admin/tasks', undefined, tok)).json.offers.map((o) => o.task.name), ['옛 기본 업무']);
   assert.deepEqual((await again.call('GET', '/api/admin/proposals', undefined, tok)).json.proposals.map((p) => p.task.name), ['선생님 의견']);
 });
@@ -425,7 +461,7 @@ test('admin can delete a record (with its files); others cannot', async (t) => {
   const task = (await call('GET', '/api/tasks')).json.tasks[0];
   await call('PUT', `/api/records/${task.id}/2025`, rec());
   assert.equal((await call('DELETE', `/api/admin/records/${task.id}/2025`)).status, 401);
-  const tok = { 'X-Admin-Token': (await call('POST', '/api/admin/setup', { password: 'secret-pw' })).json.token };
+  const tok = { 'X-Admin-Token': (await call('POST', '/api/admin/setup', { password: 'secret-pw-123' })).json.token };
   assert.equal((await call('DELETE', `/api/admin/records/${task.id}/2025`, undefined, tok)).status, 200);
   assert.equal((await call('GET', '/api/records')).json.records.length, 0);
   const h = (await call('GET', '/api/admin/tasks', undefined, tok)).json.history;
@@ -440,7 +476,7 @@ test('admin password can be set only from the server PC itself', async (t) => {
   await new Promise((r) => app.server.listen(0, '0.0.0.0', r));
   t.after(() => new Promise((r) => app.server.close(r)));
   const port = app.server.address().port;
-  const post = (host) => fetch(`http://${host}:${port}/api/admin/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret-pw' }) });
+  const post = (host) => fetch(`http://${host}:${port}/api/admin/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret-pw-123' }) });
   const far = await post(lan.address);
   assert.equal(far.status, 403);
   assert.match((await far.json()).error, /서버 PC/);

@@ -14,7 +14,7 @@
   const SCHOOL_MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2];
   const ACTION_LABEL = {
     approve: '등록', reject: '반려', hold: '보류', reopen: '재검토', deleteRecord: '기록 삭제',
-    createTask: '업무 추가', editTask: '업무 고침', deleteTask: '업무 지움', restoreTask: '업무 되살림', seedApply: '기본 업무 넣음', seedSkip: '기본 업무 넘김',
+    createTask: '업무 추가', editTask: '업무 고침', deleteTask: '업무 지움', restoreTask: '업무 되살림', seedApply: '기본 업무 넣음', seedSkip: '기본 업무 넘김', adminPassword: '바꿈',
   };
   const STATUS_LABEL = { open: '결정 전', hold: '보류', rejected: '반려', approved: '등록됨' };
 

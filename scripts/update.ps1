@@ -148,6 +148,7 @@ $Port = Get-Port
 $Url = "http://localhost:$Port"
 Register-ServerTask
 Register-BackupTask
+try { if (Set-AppFirewall) { Say "  방화벽: 모든 주소에서 열림(allowOtherSubnets)" Gray } else { Say "  방화벽: 같은 교내망(서브넷)만" Gray } } catch { Say "  방화벽 규칙을 맞추지 못했습니다: $($_.Exception.Message)" Yellow }
 Start-AppServer
 if (Wait-AppReady 60) {
   Remove-Item -LiteralPath $mark -ErrorAction SilentlyContinue
