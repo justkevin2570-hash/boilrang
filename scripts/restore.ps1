@@ -1,4 +1,4 @@
-﻿# 되살리기: 백업 ZIP 하나를 골라 자료(업무·의견·기록·올린 파일·설정)를 그때로 되돌린다.
+﻿# 되살리기: 백업 ZIP 하나를 골라 자료(업무 목록·기록·올린 파일·설정)를 그때로 되돌린다.
 #   지금 자료는 지우지 않고 backups\before-restore-날짜 폴더에 옮겨 둔다.
 # 실행: 프로그램 폴더에서  powershell -ExecutionPolicy Bypass -File scripts\restore.ps1   (ZIP 을 직접 정하려면 -Zip <경로>)
 param([string]$Zip)

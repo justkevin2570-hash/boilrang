@@ -6,20 +6,19 @@
  *                                      one task on one page: the record being written (this year by default)
  *                                      step by step beside an older year's record (the newest older one by default)
  *   #/year[/<year>[/all]]              timeline of a school year (March to February): my tasks, or every task
- *   #/all                              every task: open one, put it in or take it out of my tasks
- *   #/ideas                            proposals and votes for the shared task list
- * Old routes (#/pick, #/note, #/doing, #/home/<id>) lead to the new ones.
- * Records are shared on the school server. Only "my tasks", my name and a random voter id stay in this browser.
+ *   #/all                              every task: open one, put it in or take it out of my tasks, add a new one
+ * Old routes (#/pick, #/note, #/doing, #/home/<id>, #/ideas) lead to the new ones.
+ * Tasks and records are shared on the school server: anyone may add or edit a task, every change is kept.
+ * Only "my tasks" and my name stay in this browser.
  */
 (function () {
   const { h, append, clear, api, catClass, CATS } = WT;
   const LS_MINE = 'wt.mine.v1';
   const LS_NAME = 'wt.name';
-  const LS_VOTER = 'wt.voter';
   const DAY = 24 * 60 * 60 * 1000;
   const WEEKDAY = '일월화수목금토';
 
-  const state = { cfg: null, tasks: [], byId: new Map(), records: [], ideas: null };
+  const state = { cfg: null, tasks: [], byId: new Map(), records: [] };
   const view = document.getElementById('view');
 
   /* ---------- dates ---------- */
@@ -70,16 +69,6 @@
     setMine(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
     return isMine(id);
   }
-  function voterId() {
-    let v = lsGet(LS_VOTER, '');
-    if (!/^[A-Za-z0-9_-]{8,64}$/.test(v)) {
-      const b = new Uint8Array(16);
-      crypto.getRandomValues(b);
-      v = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
-      lsSet(LS_VOTER, v);
-    }
-    return v;
-  }
 
   /* ---------- data ---------- */
 
@@ -91,9 +80,15 @@
   async function loadAll() {
     const [cfg, tasks, recs] = await Promise.all([api('/api/config'), api('/api/tasks'), api('/api/records')]);
     state.cfg = cfg;
-    state.tasks = WT.sortTasks(tasks.tasks);
-    state.byId = new Map(state.tasks.map((t) => [t.id, t]));
+    setTasks(tasks.tasks);
     state.records = recs.records;
+  }
+  function setTasks(list) {
+    state.tasks = WT.sortTasks(list);
+    state.byId = new Map(state.tasks.map((t) => [t.id, t]));
+  }
+  async function loadTasks() {
+    setTasks((await api('/api/tasks')).tasks);
   }
   async function loadRecords() {
     state.records = (await api('/api/records')).records;
@@ -117,14 +112,6 @@
       throw e;
     }
   }
-  async function refreshIdeaCount() {
-    try {
-      state.ideas = await api(`/api/proposals?voter=${encodeURIComponent(voterId())}`);
-      const n = state.ideas.proposals.filter((p) => p.status === 'open' && !p.myVote).length;
-      document.getElementById('ideaCount').textContent = n ? String(n) : '';
-    } catch { /* the count is optional */ }
-  }
-
   /* ---------- top bar ---------- */
 
   let savedTimer = null;
@@ -274,7 +261,7 @@
       if (t && !isMine(id)) append(acts, h('button', { type: 'button', class: 'btn', onclick: () => { toggleMine(id); renderTop('home'); drawActs(); WT.banner(`'${name}'을(를) 내 업무에 넣었습니다.`, 'success'); } }, '내 업무에 넣기'));
       if (recordOf(id, editYear)) append(acts, h('button', { type: 'button', class: 'btn', onclick: () => historyDialog(id, editYear, () => { drawActs(); draw(); }) }, '변경 기록'));
       append(acts, h('button', { type: 'button', class: 'btn', onclick: () => window.print() }, '출력'));
-      if (t) append(acts, h('button', { type: 'button', class: 'btn', onclick: () => proposeDialog(t) }, '업무 고치기 제안'));
+      if (t) append(acts, h('button', { type: 'button', class: 'btn', onclick: () => taskDialog(t) }, '업무 고치기'));
     }
     drawActs();
     append(box, back, h('div', { class: 'task-hd' },
@@ -754,14 +741,16 @@
           })));
       }
       if (!any) append(list, h('p', { class: 'empty' }, '찾는 업무가 없습니다.'));
-      append(list, h('p', { class: 'muted small' }, '목록에 없는 업무인가요? ',
-        h('button', { type: 'button', class: 'link', onclick: () => proposeDialog(null, q.value.trim()) }, '새 업무 제안')));
+      append(list, h('p', { class: 'muted small all-more' }, '목록에 없는 업무인가요? ',
+        h('button', { type: 'button', class: 'link', onclick: () => taskDialog(null, { name: q.value.trim() }) }, '업무 추가')));
     }
     q.addEventListener('input', draw);
     draw();
     drawFoot();
     append(view, h('section', { class: 'wrap narrow' },
-      h('h1', { class: 'page-h' }, first ? '맡은 업무 고르기' : '전체 업무'),
+      h('div', { class: 'page-hd' },
+        h('h1', { class: 'page-h' }, first ? '맡은 업무 고르기' : '전체 업무'),
+        h('button', { type: 'button', class: 'btn btn-p', onclick: () => taskDialog(null, { name: q.value.trim() }) }, '+ 업무 추가')),
       h('p', { class: 'page-sub' }, first
         ? '올해 맡은 업무 옆의 ‘내 업무에 넣기’를 누르세요. 이 브라우저에 기억됩니다.'
         : '이름을 누르면 해마다의 기록을 봅니다. 맡은 업무는 오른쪽 버튼으로 넣고 뺍니다.'),
@@ -769,86 +758,198 @@
     if (first) q.focus();
   }
 
-  /* ---------- proposals ---------- */
+  /* ---------- 업무 추가 · 고치기 ---------- */
 
-  function proposeDialog(task, nameHint = '') {
+  const nameKey = (n) => String(n || '').replace(/\s+/g, '').toLowerCase();
+  function bigrams(s) { const out = []; for (let i = 0; i < s.length - 1; i++) out.push(s.slice(i, i + 2)); return out; }
+  /** Tasks whose names look like this one (the same words, or one inside the other), best first. */
+  function similarTasks(name, exceptId) {
+    const k = nameKey(name);
+    if (k.length < 2) return [];
+    const a = bigrams(k);
+    return state.tasks.filter((t) => t.id !== exceptId).map((t) => {
+      const o = nameKey(t.name);
+      let score;
+      if (o === k) score = 1;
+      else if (o.includes(k) || k.includes(o)) score = 0.9;
+      else { const b = bigrams(o); const left = [...b]; let hit = 0; for (const g of a) { const i = left.indexOf(g); if (i >= 0) { hit++; left.splice(i, 1); } } score = (2 * hit) / (a.length + b.length || 1); }
+      return { t, score };
+    }).filter((x) => x.score >= 0.5).sort((x, y) => y.score - x.score).slice(0, 2).map((x) => x.t);
+  }
+
+  /**
+   * Add a task (task = null) or edit one. A new task starts small: a name and a category, Enter adds it.
+   * "단계 · 시기 · 설명 더 적기" opens the rest; steps can be copied from another task.
+   */
+  function taskDialog(task, { name: nameHint = '' } = {}) {
     const edit = !!task;
-    const t = task || { name: nameHint, category: CATS[0].name, startMonth: today().getMonth() + 1, endMonth: today().getMonth() + 1, notes: '', steps: [] };
-    const name = h('input', { class: 'input', value: t.name, maxlength: '100' });
-    const cat = h('select', { class: 'select' }, (state.cfg.categories || CATS.map((c) => c.name)).map((c) => h('option', { value: c, selected: c === t.category }, c)));
-    const monthSel = (v) => h('select', { class: 'select' }, WT.SCHOOL_MONTHS.map((m) => h('option', { value: String(m), selected: m === v }, `${m}월`)));
-    const sm = monthSel(t.startMonth);
-    const em = monthSel(t.endMonth);
-    const notes = h('textarea', { class: 'ta', rows: '3', maxlength: '1000' });
-    notes.value = t.notes || '';
-    const steps = h('textarea', { class: 'ta', rows: '5', placeholder: '한 줄에 한 단계\n예: 성적 입력 확인 | 3' });
-    steps.value = WT.stepsToText(t.steps);
-    const who = h('input', { class: 'input', value: lsGet(LS_NAME, ''), maxlength: '30' });
-    const err = h('p', { class: 'err', role: 'alert' });
-    const dlg = h('dialog', { class: 'dialog dialog-wide' });
+    const m = today().getMonth() + 1;
+    const draft = edit
+      ? { ...task, steps: task.steps.map((x) => ({ ...x })) }
+      : { name: nameHint, category: CATS[0].name, startMonth: m, endMonth: m, notes: '', steps: [] };
+    let more = edit;
+    let undoSteps = null;      // steps before the last copy, for 되돌리기
+    let copiedFrom = '';
+
+    const dlg = h('dialog', { class: 'dialog tdlg', 'aria-label': edit ? '업무 고치기' : '업무 추가' });
     const close = () => { dlg.close(); dlg.remove(); };
+    const nameIn = h('input', { class: 'tdlg-name', value: draft.name, maxlength: '100', placeholder: '업무 이름', 'aria-label': '업무 이름', autocomplete: 'off' });
+    const sim = h('div', { 'aria-live': 'polite' });
+    const err = h('p', { class: 'err', role: 'alert' });
+
+    const catBox = h('div', { class: 'chips', role: 'group', 'aria-label': '분류' });
+    function drawCats() {
+      clear(catBox);
+      for (const c of CATS) {
+        append(catBox, h('button', { type: 'button', class: `chip ${c.cls}${draft.category === c.name ? ' on' : ''}`, 'aria-pressed': String(draft.category === c.name),
+          onclick: () => { draft.category = c.name; drawCats(); } }, h('span', { class: 'chip-dot', 'aria-hidden': 'true' }), c.name));
+      }
+    }
+
+    function drawSim() {
+      clear(sim);
+      const found = similarTasks(nameIn.value, edit ? task.id : null);
+      if (!found.length) return;
+      const t = found[0];
+      append(sim, h('div', { class: 'tdlg-sim' },
+        h('span', { class: 'tdlg-sim-t' }, '이미 있는 ', h('b', {}, t.name), '와(과) 비슷해요.'),
+        h('a', { class: 'link', href: `#/task/${t.id}`, onclick: close }, '그 업무 열기'),
+        !edit && t.steps.length > 0 && h('button', { type: 'button', class: 'link', onclick: () => { copySteps(t); if (!more) { more = true; drawMore(); } } }, '단계만 가져오기')));
+    }
+    nameIn.addEventListener('input', () => { draft.name = nameIn.value; drawSim(); });
+    nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } });
+
+    function copySteps(src) {
+      undoSteps = draft.steps.map((x) => ({ ...x }));
+      draft.steps = src.steps.map((x) => ({ name: x.name, days: x.days }));
+      copiedFrom = src.name;
+      if (more) drawMore();
+    }
+
+    const moreBox = h('div', { class: 'tdlg-more' });
+    const moreBtn = !edit && h('button', { type: 'button', class: 'tdlg-toggle', 'aria-expanded': 'false', onclick: () => { more = !more; drawMore(); } });
+    let menuOpen = false;
+
+    function drawMore() {
+      clear(moreBox);
+      if (moreBtn) {
+        moreBtn.setAttribute('aria-expanded', String(more));
+        moreBtn.textContent = more ? '간단히' : '단계 · 시기 · 설명 더 적기';
+        moreBtn.classList.toggle('open', more);
+      }
+      moreBox.hidden = !more;
+      if (!more) return;
+
+      const monthSel = (v, label, set) => {
+        const sel = h('select', { class: 'select select-inline', 'aria-label': label }, WT.SCHOOL_MONTHS.map((x) => h('option', { value: String(x), selected: x === v }, `${x}월`)));
+        sel.addEventListener('change', () => set(Number(sel.value)));
+        return sel;
+      };
+      append(moreBox, h('div', { class: 'tdlg-field' }, h('span', { class: 'tdlg-label' }, '보통 하는 때'),
+        h('div', { class: 'tdlg-months' }, monthSel(draft.startMonth, '시작 달', (v) => { draft.startMonth = v; }), '부터', monthSel(draft.endMonth, '끝 달', (v) => { draft.endMonth = v; }), '까지')));
+
+      // Steps
+      const sources = state.tasks.filter((t) => t.steps.length && (!edit || t.id !== task.id));
+      const simIds = similarTasks(nameIn.value, edit ? task.id : null).map((t) => t.id);
+      sources.sort((x, y) => (simIds.includes(y.id) - simIds.includes(x.id)) || ((y.category === draft.category) - (x.category === draft.category)));
+      const menu = h('div', { class: 'menu', hidden: !menuOpen, role: 'menu', 'aria-label': '단계를 가져올 업무' },
+        sources.map((t) => h('button', { type: 'button', class: 'menu-item', role: 'menuitem', onclick: () => { menuOpen = false; copySteps(t); } },
+          h('span', { class: `chip-dot ${WT.catClass(t.category)}`, 'aria-hidden': 'true' }), h('span', { class: 'menu-name' }, t.name), h('span', { class: 'menu-side' }, `단계 ${t.steps.length}개`))));
+      const copyBtn = h('button', { type: 'button', class: 'btn btn-small', 'aria-expanded': String(menuOpen), onclick: () => { menuOpen = !menuOpen; drawMore(); } }, '다른 업무에서 단계 가져오기');
+      const stepsBox = h('div', { class: 'tdlg-field tdlg-steps' },
+        h('div', { class: 'tdlg-steps-hd' }, h('span', { class: 'tdlg-label' }, `단계 ${draft.steps.length}개`), h('span', { class: 'sp' }), h('div', { class: 'menu-wrap' }, copyBtn, menu)));
+      if (copiedFrom) {
+        append(stepsBox, h('div', { class: 'tdlg-note' }, h('span', {}, `${copiedFrom}에서 단계 ${draft.steps.length}개를 가져왔어요. 고쳐 써도 됩니다.`),
+          h('button', { type: 'button', class: 'link', onclick: () => { draft.steps = undoSteps || []; undoSteps = null; copiedFrom = ''; drawMore(); } }, '되돌리기')));
+      }
+      if (!draft.steps.length) append(stepsBox, h('p', { class: 'muted small' }, '단계가 없으면 업무 이름 하나로 기록합니다. 나중에 적어도 됩니다.'));
+      draft.steps.forEach((st, i) => {
+        const nm = h('input', { class: 'input', value: st.name, maxlength: '100', placeholder: `${i + 1}번째 단계`, 'aria-label': `${i + 1}번째 단계 이름` });
+        nm.addEventListener('input', () => { st.name = nm.value; });
+        nm.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addRow(i + 1); } });
+        const days = h('input', { class: 'input days', type: 'number', min: '0', max: '365', inputmode: 'numeric', value: st.days ? String(st.days) : '', placeholder: '0', 'aria-label': `${i + 1}번째 단계 걸리는 날` });
+        days.addEventListener('input', () => { st.days = days.value === '' ? 0 : Number(days.value); });
+        append(stepsBox, h('div', { class: 'tdlg-step' },
+          h('span', { class: 'tdlg-n' }, String(i + 1)), nm, h('span', { class: 'tdlg-days' }, days, '일'),
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${st.name || `${i + 1}번째`} 단계 빼기`, onclick: () => { draft.steps.splice(i, 1); drawMore(); } }, WT.icon('x'))));
+      });
+      function addRow(at) {
+        draft.steps.splice(at, 0, { name: '', days: 0 });
+        drawMore();
+        const inputs = stepsBox.querySelectorAll('.tdlg-step .input:not(.days)');
+        if (inputs[at]) inputs[at].focus();
+      }
+      append(stepsBox, h('button', { type: 'button', class: 'tdlg-add', onclick: () => addRow(draft.steps.length) }, WT.icon('plus'), '단계 추가'));
+      append(moreBox, stepsBox);
+
+      const notes = h('textarea', { class: 'ta', rows: '2', maxlength: '1000', placeholder: '이 업무를 처음 맡는 분께 알려 줄 것', 'aria-label': '설명' });
+      notes.value = draft.notes || '';
+      notes.addEventListener('input', () => { draft.notes = notes.value; });
+      append(moreBox, h('label', { class: 'tdlg-field' }, h('span', { class: 'tdlg-label' }, '설명 ', h('span', { class: 'muted' }, '(선택)')), notes));
+      const who = h('input', { class: 'input who', value: myName(), maxlength: '30', placeholder: '이름(선택)', 'aria-label': '고친 사람 이름' });
+      who.addEventListener('input', () => lsSet(LS_NAME, who.value.trim()));
+      append(moreBox, h('label', { class: 'tdlg-field tdlg-who' }, h('span', { class: 'tdlg-label' }, '적는 사람'), who));
+    }
+
     async function submit() {
       err.textContent = '';
-      let body;
+      const steps = draft.steps.map((x) => ({ name: String(x.name || '').trim(), days: Number(x.days) || 0 })).filter((x) => x.name);
+      const out = { name: nameIn.value.trim(), category: draft.category, startMonth: draft.startMonth, endMonth: draft.endMonth, notes: String(draft.notes || '').trim(), steps };
+      if (!out.name) { err.textContent = '업무 이름을 적어 주세요.'; nameIn.focus(); return; }
+      const dup = steps.find((x, i) => steps.findIndex((y) => y.name === x.name) !== i);
+      if (dup) { err.textContent = `단계 '${dup.name}'이(가) 두 번 들어 있습니다.`; return; }
+      if (steps.some((x) => !Number.isInteger(x.days) || x.days < 0 || x.days > 365)) { err.textContent = '걸리는 날은 0~365 사이 숫자로 적어 주세요.'; return; }
+      if (edit && WT.sameTask(task, out)) { close(); return; }
       try {
-        body = {
-          type: edit ? 'edit' : 'new', targetId: edit ? task.id : undefined, proposer: who.value.trim(),
-          task: { name: name.value.trim(), category: cat.value, startMonth: Number(sm.value), endMonth: Number(em.value), notes: notes.value.trim(), steps: WT.textToSteps(steps.value) },
-        };
-        if (edit && WT.sameTask(task, body.task)) throw new Error('바뀐 내용이 없습니다.');
-        await api('/api/proposals', { method: 'POST', body });
+        if (edit) {
+          await api(`/api/tasks/${encodeURIComponent(task.id)}`, { method: 'PUT', body: { task: out, rev: task.rev, by: myName() } });
+          await loadTasks();
+          close();
+          showSaved();
+          WT.banner(`'${out.name}' 업무를 고쳤습니다. 해마다의 기록은 그대로입니다.`, 'success');
+          render();
+        } else {
+          const res = await api('/api/tasks', { method: 'POST', body: { task: out, by: myName() } });
+          await loadTasks();
+          if (!isMine(res.task.id)) toggleMine(res.task.id);
+          close();
+          showSaved();
+          WT.banner(`'${out.name}' 업무를 추가하고 내 업무에 넣었습니다.`, 'success');
+          if (location.hash === `#/task/${res.task.id}`) render(); else location.hash = `#/task/${res.task.id}`;
+        }
       } catch (e) {
+        if (e.status === 409) { await loadTasks(); close(); render(); WT.banner(e.message, 'error'); return; }
         err.textContent = e.message;
-        return;
       }
-      if (body.proposer) lsSet(LS_NAME, body.proposer);
-      close();
-      await refreshIdeaCount();
-      WT.banner('의견을 올렸습니다. 선생님들의 투표 뒤 관리자가 등록합니다.', 'success');
-      if (location.hash.startsWith('#/ideas')) render();
     }
+
+    const hist = edit && h('button', { type: 'button', class: 'link', onclick: () => WT.taskHistoryDialog(task, { restore: async (v) => {
+      await api(`/api/tasks/${encodeURIComponent(task.id)}/restore`, { method: 'POST', body: { rev: task.rev, to: v.rev, by: myName() } });
+      await loadTasks();
+      close();
+      showSaved();
+      WT.banner('예전 내용으로 되돌렸습니다.', 'success');
+      render();
+    } }) }, '이 업무의 변경 기록');
+
+    drawCats();
+    drawSim();
+    drawMore();
     append(dlg,
-      h('h2', {}, edit ? '고치기 제안' : '새 업무 제안'),
-      h('label', { class: 'field' }, '업무 이름', name),
-      h('label', { class: 'field' }, '분류', cat),
-      h('div', { class: 'field' }, '기간', h('div', { class: 'two' }, sm, h('span', {}, '~'), em)),
-      h('label', { class: 'field' }, '설명', notes),
-      h('label', { class: 'field' }, '단계', steps),
-      h('label', { class: 'field' }, '이름(선택)', who),
+      h('div', { class: 'tdlg-hd' }, nameIn, h('button', { type: 'button', class: 'icon-btn', 'aria-label': '닫기', onclick: close }, WT.icon('x'))),
+      sim, catBox, moreBox,
       err,
-      h('div', { class: 'dialog-actions' },
-        h('button', { type: 'button', class: 'btn', onclick: close }, '닫기'),
-        h('button', { type: 'button', class: 'btn btn-p', onclick: submit }, '올리기')));
+      h('div', { class: 'tdlg-foot' },
+        moreBtn || hist,
+        h('span', { class: 'sp' }),
+        h('button', { type: 'button', class: 'btn', onclick: close }, '취소'),
+        h('button', { type: 'button', class: 'btn btn-p', onclick: submit }, edit ? '저장' : '추가')),
+      !edit && h('p', { class: 'tdlg-hint' }, '추가하면 내 업무에도 들어가요.'));
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg);
     dlg.showModal();
-    (edit ? notes : name).focus();
-  }
-
-  async function screenIdeas() {
-    renderTop('ideas');
-    const box = h('section', { class: 'ideas' },
-      h('div', { class: 'hd' }, h('h1', {}, '의견'), h('button', { type: 'button', class: 'btn', onclick: () => proposeDialog(null) }, '새 업무 제안')),
-      h('p', { class: 'crit' }, WT.criteriaText(state.cfg)));
-    append(view, box);
-    await refreshIdeaCount();
-    const data = state.ideas || { proposals: [], history: [] };
-    if (!data.proposals.length) append(box, h('p', { class: 'empty' }, '올라온 의견이 없습니다.'));
-    for (const p of data.proposals) {
-      const vote = async (v) => {
-        try {
-          await api(`/api/proposals/${p.id}/vote`, { method: 'POST', body: { voter: voterId(), vote: v } });
-          render();
-        } catch (e) { WT.banner(e.message, 'error'); }
-      };
-      const open = p.status === 'open';
-      append(box, h('div', { class: 'prop' }, WT.proposalBody(p, state.cfg),
-        h('div', { class: 'votes' }, open
-          ? [h('button', { type: 'button', class: `btn btn-small${p.myVote === 'up' ? ' on' : ''}`, onclick: () => vote('up') }, '찬성'),
-            h('button', { type: 'button', class: `btn btn-small${p.myVote === 'down' ? ' on' : ''}`, onclick: () => vote('down') }, '반대')]
-          : h('span', { class: 'muted' }, WT.STATUS_LABEL[p.status]))));
-    }
-    if (data.history.length) append(box, h('div', { class: 'history' }, h('h3', {}, '최근 결정'), h('ul', { class: 'plain' }, data.history.map(WT.historyItem))));
+    nameIn.focus();
+    if (!edit) nameIn.select();
   }
 
   /* ---------- router ---------- */
@@ -859,6 +960,7 @@
     if (screen === 'note') return a ? `#/task/${a}${Number(b) ? `/${Number(b)}` : ''}` : '#/home';
     if (screen === 'doing') return a ? (Number(b) && Number(b) !== thisYear() ? `#/task/${a}/0/${Number(b)}` : `#/task/${a}`) : '#/home';
     if (screen === 'home' && a) return '#/home';
+    if (screen === 'ideas') return '#/all';
     return null;
   }
 
@@ -871,7 +973,6 @@
     if (screen === 'task') return screenTask(decodeURIComponent(a || ''), Number(b) || 0, Number(c) || 0);
     if (screen === 'year') return screenYear(Number(a) || 0, b === 'all');
     if (screen === 'all') return screenAll();
-    if (screen === 'ideas') return screenIdeas();
     return screenHome();
   }
 
@@ -889,6 +990,5 @@
       return;
     }
     render();
-    refreshIdeaCount();
   })();
 })();

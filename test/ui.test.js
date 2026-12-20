@@ -17,7 +17,7 @@ const TODAY = '2026-12-19';
 
 async function start(t) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-ui-'));
-  const app = createApp({ dataDir, now: () => Date.UTC(2026, 11, 19, 3, 0, 0), config: { minVotes: 10, minDays: 7, approvalRatio: 0.8 } });
+  const app = createApp({ dataDir, now: () => Date.UTC(2026, 11, 19, 3, 0, 0), config: {} });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.server.address().port}`;
   t.after(() => new Promise((r) => { app.server.close(r); app.server.closeAllConnections(); }));
@@ -29,7 +29,8 @@ async function start(t) {
   const idOf = (name) => tasks.find((x) => x.name === name).id;
   const put = (name, year, rec) => call('PUT', `/api/records/${idOf(name)}/${year}`, rec);
   const record = async (name, year) => (await call('GET', '/api/records')).records.find((r) => r.taskId === idOf(name) && r.year === year);
-  return { base, url: (hash) => `${base}/?today=${TODAY}${hash}`, idOf, put, record };
+  const task = async (name) => (await call('GET', '/api/tasks')).tasks.find((x) => x.name === name);
+  return { base, call, url: (hash) => `${base}/?today=${TODAY}${hash}`, idOf, put, record, task };
 }
 
 const st = (name, start, end, memo = '') => ({ name, start, end, memo, done: !!end });
@@ -216,7 +217,7 @@ ui('예전 주소는 새 화면으로 이어진다', async (t) => {
   const s = await start(t);
   const { page } = await browserPage(t);
   const id = s.idOf('2학기 기말고사');
-  for (const [from, to] of [['#/pick', '#/all'], [`#/note/${id}/2025`, `#/task/${id}/2025`], [`#/doing/${id}/2026`, `#/task/${id}`], [`#/doing/${id}/2025`, `#/task/${id}/0/2025`]]) {
+  for (const [from, to] of [['#/pick', '#/all'], ['#/ideas', '#/all'], [`#/note/${id}/2025`, `#/task/${id}/2025`], [`#/doing/${id}/2026`, `#/task/${id}`], [`#/doing/${id}/2025`, `#/task/${id}/0/2025`]]) {
     await page.goto(s.url(from));
     await page.waitForFunction((h) => location.hash === h, to);
   }
@@ -228,7 +229,13 @@ ui('휴대폰 폭에서도 옆으로 넘치지 않는다', async (t) => {
   const { page, errors } = await browserPage(t, { viewport: { width: 390, height: 844 } });
   await page.goto(s.url('#/all'));
   await page.evaluate((ids) => localStorage.setItem('wt.mine.v1', JSON.stringify(ids)), [s.idOf('2학기 기말고사'), s.idOf('학년말 성적 처리')]);
-  for (const hash of ['#/home', '#/year', '#/all', `#/task/${s.idOf('2학기 기말고사')}`, '#/ideas']) {
+  await page.goto(s.url('#/all'));
+  await page.getByRole('button', { name: '+ 업무 추가', exact: true }).click();
+  await page.getByRole('button', { name: '단계 · 시기 · 설명 더 적기', exact: true }).click();
+  const dlgOver = await page.evaluate(() => { const d = document.querySelector('dialog'); return d.scrollWidth - d.clientWidth; });
+  assert.ok(dlgOver <= 1, `업무 추가 창: ${dlgOver}px 넘침`);
+  await page.keyboard.press('Escape');
+  for (const hash of ['#/home', '#/year', '#/all', `#/task/${s.idOf('2학기 기말고사')}`]) {
     await page.goto(s.url(hash));
     await page.locator('#view > *').first().waitFor();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -237,10 +244,96 @@ ui('휴대폰 폭에서도 옆으로 넘치지 않는다', async (t) => {
   assert.deepEqual(errors, []);
 });
 
-ui('관리 화면이 열린다', async (t) => {
+ui('업무 추가: 비슷한 업무를 알려 주고, 그 업무의 단계를 가져와 고쳐 쓴다', async (t) => {
+  const s = await start(t);
+  const { page, errors } = await browserPage(t);
+  await page.goto(s.url('#/home'));
+  await page.evaluate(() => localStorage.setItem('wt.name', JSON.stringify('박교사')));
+  await page.goto(s.url('#/all'));
+  await page.getByRole('button', { name: '+ 업무 추가', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: '업무 추가', exact: true });
+  await dlg.getByLabel('업무 이름', { exact: true }).fill('3학년 2학기 기말고사');
+  await dlg.locator('.tdlg-sim', { hasText: '2학기 기말고사' }).waitFor();
+  await dlg.getByRole('button', { name: '단계만 가져오기', exact: true }).click();
+  await dlg.getByText('2학기 기말고사에서 단계 5개를 가져왔어요.').waitFor();
+  await dlg.getByLabel('5번째 단계 이름', { exact: true }).fill('성적 확인');
+  await dlg.getByRole('button', { name: '출제 계획 안내 단계 빼기', exact: true }).click();
+  await dlg.getByRole('button', { name: '단계 추가', exact: true }).click();
+  await dlg.getByLabel('5번째 단계 이름', { exact: true }).fill('결과 보고');
+  await dlg.getByRole('button', { name: '추가', exact: true }).click();
+  await page.getByRole('heading', { name: '3학년 2학기 기말고사', exact: true }).waitFor();
+  const added = await s.task('3학년 2학기 기말고사');
+  assert.equal(added.category, '교무·학사');
+  assert.deepEqual(added.steps.map((x) => x.name), ['문항 출제·검토', '인쇄·보안 관리', '시험 시행', '성적 확인', '결과 보고']);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wt.mine.v1'))), [added.id]);
+  const hist = (await s.call('GET', `/api/tasks/${added.id}/history`)).versions;
+  assert.deepEqual(hist.map((v) => [v.action, v.by]), [['create', '박교사']]);
+
+  // A quick one: a name, a category, Enter.
+  await page.goto(s.url('#/all'));
+  await page.getByRole('button', { name: '+ 업무 추가', exact: true }).click();
+  await dlg.getByLabel('업무 이름', { exact: true }).fill('교내 독서 행사');
+  await dlg.getByRole('button', { name: '기타', exact: true }).click();
+  await dlg.getByLabel('업무 이름', { exact: true }).press('Enter');
+  await page.getByRole('heading', { name: '교내 독서 행사', exact: true }).waitFor();
+  await page.getByRole('button', { name: '올해 기록 시작', exact: true }).click();
+  await page.getByRole('button', { name: '‘교내 독서 행사’ 끝냄', exact: true }).waitFor();
+  assert.equal((await s.task('교내 독서 행사')).category, '기타');
+
+  // The same name again is refused, with the reason in the dialog.
+  await page.goto(s.url('#/all'));
+  await page.getByRole('button', { name: '+ 업무 추가', exact: true }).click();
+  await dlg.getByLabel('업무 이름', { exact: true }).fill('학교축제');
+  await dlg.getByRole('button', { name: '추가', exact: true }).click();
+  await dlg.getByText(/같은 이름의 업무 '학교 축제'/).waitFor();
+  assert.deepEqual(errors.filter((e) => !/status of 400/.test(e)), [], 'only the refused request');
+});
+
+ui('업무 고치기: 누구나 고치고, 변경 기록에서 예전 내용으로 되돌린다', async (t) => {
+  const s = await start(t);
+  const { page, errors } = await browserPage(t);
+  const id = s.idOf('학교 축제');
+  await page.goto(s.url(`#/task/${id}`));
+  await page.getByRole('button', { name: '업무 고치기', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: '업무 고치기', exact: true });
+  await dlg.getByRole('button', { name: '행정·예산', exact: true }).click();
+  await dlg.getByLabel('설명', { exact: true }).fill('예산 정산까지 포함');
+  await dlg.getByLabel('고친 사람 이름', { exact: true }).fill('최교사');
+  await dlg.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByText('행정·예산 · 보통').waitFor();
+  await page.getByText('예산 정산까지 포함').waitFor();
+  const t1 = await s.task('학교 축제');
+  assert.deepEqual([t1.category, t1.rev], ['행정·예산', 2]);
+
+  await page.getByRole('button', { name: '업무 고치기', exact: true }).click();
+  await dlg.getByRole('button', { name: '이 업무의 변경 기록', exact: true }).click();
+  const hd = page.getByRole('dialog', { name: '업무 변경 기록', exact: true });
+  const rows = hd.locator('.hist li');
+  assert.match(await rows.nth(0).innerText(), /분류, 설명 고침[\s\S]*최교사[\s\S]*지금/);
+  assert.match(await rows.nth(1).innerText(), /이력을 남기기 전의 내용/);
+  await rows.nth(1).getByRole('button', { name: '이 내용으로 되돌리기', exact: true }).click();
+  await page.getByRole('button', { name: '되돌리기', exact: true }).click();
+  await page.getByText('기타 · 보통').waitFor();
+  assert.equal((await s.task('학교 축제')).category, '기타');
+  assert.deepEqual(errors, []);
+});
+
+ui('관리 화면: 업무를 지우고 되살린다', async (t) => {
   const s = await start(t);
   const { page, errors } = await browserPage(t);
   await page.goto(`${s.base}/admin.html`);
-  await page.locator('#view > *').first().waitFor();
+  await page.getByPlaceholder('비밀번호', { exact: true }).fill('secret-pw');
+  await page.getByPlaceholder('비밀번호 한 번 더', { exact: true }).fill('secret-pw');
+  await page.getByRole('button', { name: '정하기', exact: true }).click();
+  await page.getByRole('heading', { name: /^업무 목록/ }).waitFor();
+  const row = page.locator('.all-row', { hasText: '학교 축제' });
+  await row.getByRole('button', { name: '지우기', exact: true }).click();
+  await page.getByRole('dialog', { name: '확인' }).getByRole('button', { name: '지우기', exact: true }).click();
+  const gone = page.locator('.adm-sec', { has: page.getByRole('heading', { name: '지운 업무' }) });
+  await gone.getByText('학교 축제').waitFor();
+  assert.equal(await s.task('학교 축제'), undefined);
+  await gone.getByRole('button', { name: '되살리기', exact: true }).click();
+  await page.locator('.all-row', { hasText: '학교 축제' }).waitFor();
+  assert.ok(await s.task('학교 축제'));
   assert.deepEqual(errors, []);
 });

@@ -16,7 +16,7 @@ if (-not $Yes) {
 }
 $dropData = $false
 if (-not $Yes -and (Test-Path -LiteralPath $DataDir)) {
-  Say "자료 폴더: $DataDir (업무 · 의견 · 처리 기록 · 올린 파일 · 백업)" Yellow
+  Say "자료 폴더: $DataDir (업무 목록 · 처리 기록 · 올린 파일 · 백업)" Yellow
   $a = Read-Host "자료도 지우려면 자료 삭제 라고 입력하세요(그냥 Enter: 자료는 남김)"
   $dropData = ($a -eq "자료 삭제")
 }

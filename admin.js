@@ -1,12 +1,15 @@
 'use strict';
-/* Admin page: set the password once, then decide on proposals and remove wrong records. */
+/*
+ * Admin page: set the password once, then look after the shared task list:
+ * new default tasks from an app update (put in or skip), proposals left from before, deleting and restoring tasks,
+ * and removing records written by mistake. Teachers add and edit tasks themselves; every change is kept.
+ */
 (function () {
   const { h, append, clear, api } = WT;
   const view = document.getElementById('view');
   const logoutBtn = document.getElementById('logout');
   const KEY = 'wt.admin.token';
   let token = sessionStorage.getItem(KEY) || '';
-  let cfg = null;
 
   const call = (path, opts = {}) => api(path, { ...opts, token }).catch((e) => {
     if (e.status === 401) { token = ''; sessionStorage.removeItem(KEY); }
@@ -38,10 +41,15 @@
     pw.focus();
   }
 
+  const act = async (fn, msg) => {
+    try { await fn(); if (msg) WT.banner(msg, 'success'); main(); } catch (e) { WT.banner(e.message, 'error'); }
+  };
+  const section = (title, note, ...body) => h('section', { class: 'adm-sec' }, h('h2', {}, title, note && h('span', { class: 'adm-note' }, note)), body);
+
   async function main() {
-    let data, tasks, recs;
+    let data, props, recs;
     try {
-      [data, tasks, recs] = await Promise.all([call('/api/admin/proposals'), api('/api/tasks'), api('/api/records')]);
+      [data, props, recs] = await Promise.all([call('/api/admin/tasks'), call('/api/admin/proposals'), api('/api/records')]);
     } catch (e) {
       if (e.status === 401) return start();
       WT.banner(e.message, 'error');
@@ -49,48 +57,87 @@
     }
     clear(view);
     logoutBtn.hidden = false;
-    const box = h('section', { class: 'ideas' });
-    append(box, h('div', { class: 'hd' }, h('h1', {}, '의견')), h('p', { class: 'crit' }, WT.criteriaText(cfg)));
-    if (!data.proposals.length) append(box, h('p', { class: 'empty' }, '결정할 의견이 없습니다.'));
-    for (const p of data.proposals) {
-      const reason = h('input', { class: 'input', placeholder: '메모(선택)', maxlength: '300', style: 'margin-top:8px' });
-      const decide = async (action) => {
-        if (action === 'approve' && !(await WT.askConfirm(`'${p.task.name}'을(를) ${p.type === 'new' ? '목록에 등록' : '이대로 고칠'}까요?`, { ok: '등록' }))) return;
-        try {
-          await call(`/api/admin/proposals/${p.id}/decision`, { method: 'POST', body: { action, reason: reason.value.trim() } });
-          WT.banner('반영했습니다.', 'success');
-          main();
-        } catch (e) { WT.banner(e.message, 'error'); }
-      };
-      const acts = {
-        open: [['approve', '등록', 'btn-p'], ['hold', '보류', ''], ['reject', '반려', 'btn-danger']],
-        hold: [['approve', '등록', 'btn-p'], ['reopen', '다시 투표', ''], ['reject', '반려', 'btn-danger']],
-        rejected: [['reopen', '다시 투표', '']],
-      }[p.status] || [];
-      append(box, h('div', { class: 'prop' },
-        h('div', {}, WT.proposalBody(p, cfg), acts.length > 0 && reason),
-        h('div', { class: 'votes' }, acts.map(([a, label, cls]) => h('button', { type: 'button', class: `btn btn-small ${cls}`, onclick: () => decide(a), disabled: a === 'approve' && p.targetMissing }, label)))));
+    const box = h('section', { class: 'ideas adm' }, h('h1', { class: 'page-h' }, '관리'),
+      h('p', { class: 'page-sub' }, '업무는 선생님들이 직접 추가하고 고칩니다. 바뀐 내용은 모두 남아서 업무마다 되돌릴 수 있습니다.'));
+
+    // New default tasks from an app update.
+    if (data.offers.length) {
+      append(box, section('새 기본 업무', `${data.offers.length}개 · 앱 업데이트로 온 기본 목록입니다. 학교 목록에 넣을지 고르세요.`,
+        data.offers.map((o) => h('div', { class: 'prop' },
+          WT.proposalBody({ ...o, status: 'open' }),
+          h('div', { class: 'votes' },
+            h('button', { type: 'button', class: 'btn btn-small btn-p', disabled: o.targetMissing, onclick: () => act(() => call(`/api/admin/offers/${o.id}`, { method: 'POST', body: { action: 'apply' } }), `'${o.task.name}'을(를) 목록에 넣었습니다.`) }, '넣기'),
+            h('button', { type: 'button', class: 'btn btn-small', onclick: () => act(() => call(`/api/admin/offers/${o.id}`, { method: 'POST', body: { action: 'skip' } })) }, '넘기기'))))));
+    }
+
+    // Proposals left from before teachers could edit the list.
+    if (props.proposals.length) {
+      append(box, section('남아 있는 의견', '예전 의견 기능으로 올라온 것입니다. 등록하거나 반려해 주세요.',
+        props.proposals.map((p) => {
+          const reason = h('input', { class: 'input', placeholder: '메모(선택)', maxlength: '300', style: 'margin-top:8px' });
+          const decide = (action) => act(() => call(`/api/admin/proposals/${p.id}/decision`, { method: 'POST', body: { action, reason: reason.value.trim() } }), '반영했습니다.');
+          return h('div', { class: 'prop' },
+            h('div', {}, WT.proposalBody(p), reason),
+            h('div', { class: 'votes' },
+              h('button', { type: 'button', class: 'btn btn-small btn-p', disabled: p.targetMissing, onclick: () => decide('approve') }, '등록'),
+              p.status === 'open' && h('button', { type: 'button', class: 'btn btn-small', onclick: () => decide('hold') }, '보류'),
+              h('button', { type: 'button', class: 'btn btn-small btn-danger', onclick: () => decide('reject') }, '반려')));
+        })));
+    }
+
+    // The task list.
+    const q = h('input', { class: 'input search', type: 'search', placeholder: '업무 이름으로 찾기', 'aria-label': '업무 찾기' });
+    const list = h('div');
+    const tasks = WT.sortTasks(data.tasks);
+    function drawTasks() {
+      clear(list);
+      const w = q.value.trim();
+      for (const c of WT.CATS) {
+        const items = tasks.filter((t) => t.category === c.name && (!w || t.name.includes(w)));
+        if (!items.length) continue;
+        append(list, h('div', { class: 'cat-group' }, h('h3', {}, h('span', { class: `dot ${c.cls}`, 'aria-hidden': 'true' }), c.name),
+          items.map((t) => h('div', { class: 'all-row' },
+            h('a', { class: 'all-name', href: `/#/task/${t.id}` }, t.name),
+            h('span', { class: 'all-meta' }, [`보통 ${WT.periodText(t)}`, t.records ? `기록 ${t.records}개` : '', t.changedAt ? `${WT.fmtDate(t.changedAt)} ${t.changedBy || ''}`.trim() : ''].filter(Boolean).join(' · ')),
+            h('button', { type: 'button', class: 'btn btn-small', onclick: () => WT.taskHistoryDialog(t) }, '변경 기록'),
+            h('button', { type: 'button', class: 'btn btn-small btn-danger', onclick: async () => {
+              if (!(await WT.askConfirm(`'${t.name}'을(를) 목록에서 지울까요?${t.records ? ` 기록 ${t.records}개는 그대로 남고,` : ''} 아래 '지운 업무'에서 되살릴 수 있습니다.`, { ok: '지우기', danger: true }))) return;
+              act(() => call(`/api/admin/tasks/${t.id}`, { method: 'DELETE' }), `'${t.name}'을(를) 지웠습니다.`);
+            } }, '지우기')))));
+      }
+      if (!list.children.length) append(list, h('p', { class: 'empty' }, '찾는 업무가 없습니다.'));
+    }
+    q.addEventListener('input', drawTasks);
+    drawTasks();
+    append(box, section('업무 목록', `${tasks.length}개`, q, list));
+
+    if (data.deleted.length) {
+      append(box, section('지운 업무', '', h('ul', { class: 'plain' }, data.deleted.map((t) => h('li', { class: 'history-item adm-row' },
+        h('span', { class: 'history-name' }, t.name),
+        h('span', { class: 'muted' }, `${WT.fmtDate(t.deletedAt)} 지움${t.records ? ` · 기록 ${t.records}개` : ''}`),
+        h('button', { type: 'button', class: 'btn btn-small', onclick: () => act(() => call(`/api/admin/tasks/${t.id}/restore`, { method: 'POST', body: {} }), `'${t.name}'을(를) 되살렸습니다.`) }, '되살리기'))))));
     }
 
     // Records, newest year first: only for removing something written by mistake.
-    const names = new Map(tasks.tasks.map((t) => [t.id, t.name]));
+    const names = new Map([...data.tasks, ...data.deleted].map((t) => [t.id, t.name]));
     const years = [...new Set(recs.records.map((r) => r.year))].sort((a, b) => b - a);
-    append(box, h('div', { class: 'hd', style: 'margin-top:44px' }, h('h1', {}, '기록')));
-    if (!years.length) append(box, h('p', { class: 'empty' }, '기록이 없습니다.'));
+    const recBox = section('기록', '잘못 만든 기록을 지울 때만 씁니다.');
+    if (!years.length) append(recBox, h('p', { class: 'empty' }, '기록이 없습니다.'));
     for (const y of years) {
-      append(box, h('div', { class: 'history' }, h('h3', {}, String(y)), h('ul', { class: 'plain' },
+      append(recBox, h('div', { class: 'history' }, h('h3', {}, String(y)), h('ul', { class: 'plain' },
         recs.records.filter((r) => r.year === y).sort((a, b) => (names.get(a.taskId) || '').localeCompare(names.get(b.taskId) || '', 'ko')).map((r) => {
           const name = names.get(r.taskId) || '(목록에서 지운 업무)';
-          return h('li', { class: 'history-item', style: 'align-items:center' },
-            h('a', { href: `/#/note/${r.taskId}/${r.year}`, style: 'flex:1;text-decoration:none' }, name),
+          return h('li', { class: 'history-item adm-row' },
+            h('a', { href: `/#/task/${r.taskId}/0/${r.year}`, class: 'history-name' }, name),
             h('span', { class: 'muted' }, [r.owner, r.done ? '완료' : '진행 중', r.files.length ? `파일 ${r.files.length}` : ''].filter(Boolean).join(' · ')),
             h('button', { type: 'button', class: 'btn btn-small btn-danger', onclick: async () => {
               if (!(await WT.askConfirm(`${name} · ${y} 기록을 파일까지 모두 지울까요? 되돌릴 수 없습니다.`, { ok: '지우기', danger: true }))) return;
-              try { await call(`/api/admin/records/${r.taskId}/${r.year}`, { method: 'DELETE' }); main(); } catch (e) { WT.banner(e.message, 'error'); }
+              act(() => call(`/api/admin/records/${r.taskId}/${r.year}`, { method: 'DELETE' }));
             } }, '지우기'));
         }))));
     }
-    if (data.history.length) append(box, h('div', { class: 'history', style: 'margin-top:44px' }, h('h3', {}, '최근 결정'), h('ul', { class: 'plain' }, data.history.map(WT.historyItem))));
+    append(box, recBox);
+    if (data.history.length) append(box, section('최근 변경', '', h('ul', { class: 'plain' }, data.history.map(WT.historyItem))));
     append(view, box);
   }
 
@@ -103,7 +150,7 @@
 
   async function start() {
     try {
-      cfg = await api('/api/config');
+      const cfg = await api('/api/config');
       document.getElementById('ver').textContent = cfg.version && cfg.version !== 'dev' ? cfg.version : '';
       const st = await api('/api/admin/status');
       if (!st.configured || !token) return login(st.configured);

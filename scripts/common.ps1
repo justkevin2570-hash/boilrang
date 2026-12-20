@@ -3,7 +3,7 @@
 #
 # 자리
 #   C:\Boilrang       프로그램(이 폴더의 위). 업데이트 때 통째로 바꿔 끼운다
-#   C:\BoilrangData   자료: store.json(업무·의견·기록) · admin.json · uploads\ · config.json(학교 설정) · backups\ · logs\
+#   C:\BoilrangData   자료: store.json(업무 목록·기록) · admin.json · uploads\ · config.json(학교 설정) · backups\ · logs\
 #     (다른 곳을 쓰려면 시스템 환경 변수 BOILRANG_DATA 에 폴더를 적는다)
 
 # 업데이트는 임시 폴더로 옮겨 실행하므로, 그때는 설치 폴더를 $global:WtRoot 로 받는다

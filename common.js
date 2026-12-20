@@ -12,8 +12,11 @@
   ];
   /** School year order: March first, February last. */
   const SCHOOL_MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2];
-  const ACTION_LABEL = { approve: '등록', reject: '반려', hold: '보류', reopen: '재검토', deleteRecord: '기록 삭제' };
-  const STATUS_LABEL = { open: '투표 중', hold: '보류', rejected: '반려', approved: '등록됨' };
+  const ACTION_LABEL = {
+    approve: '등록', reject: '반려', hold: '보류', reopen: '재검토', deleteRecord: '기록 삭제',
+    createTask: '업무 추가', editTask: '업무 고침', deleteTask: '업무 지움', restoreTask: '업무 되살림', seedApply: '기본 업무 넣음', seedSkip: '기본 업무 넘김',
+  };
+  const STATUS_LABEL = { open: '결정 전', hold: '보류', rejected: '반려', approved: '등록됨' };
 
   const catClass = (name) => (CATS.find((c) => c.name === name) || CATS[CATS.length - 1]).cls;
 
@@ -39,6 +42,21 @@
     return el;
   }
   const clear = (el) => { el.replaceChildren(); return el; };
+
+  /** Line icons, all drawn the same way (24 grid, 1.8 stroke, round ends). Decorative: the button carries the name. */
+  const ICONS = {
+    x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6',
+    print: 'M7 9V4h10v5M7 14h10v6H7zM5 17H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1',
+  };
+  function icon(name, size = 16) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    for (const [k, v] of Object.entries({ width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' })) svg.setAttribute(k, String(v));
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', ICONS[name] || '');
+    svg.append(path);
+    return svg;
+  }
 
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -162,11 +180,9 @@
   }
 
   /* ---------- proposal card body (used by teachers and admin) ---------- */
-  function proposalBody(p, cfg) {
-    const pct = Math.round(p.pct * 1000) / 10;
+  function proposalBody(p) {
     const head = h('div', { class: 'prop-head' },
       h('span', { class: `badge ${p.type === 'new' ? 'badge-new' : 'badge-edit'}` }, p.type === 'new' ? '새 업무' : '수정'),
-      p.recommended && h('span', { class: 'badge badge-rec' }, '★ 추천'),
       p.status !== 'open' && h('span', { class: `badge badge-${p.status}` }, STATUS_LABEL[p.status] || p.status),
       h('strong', { class: 'prop-title' }, p.type === 'edit' && p.before ? p.before.name : p.task.name));
 
@@ -186,19 +202,10 @@
         : h('p', { class: 'muted' }, '지금 목록과 같은 내용입니다(이미 반영되었을 수 있음).');
     }
 
-    const meta = h('p', { class: 'prop-meta' },
-      `찬성 ${p.up} · 반대 ${p.down} · 찬성률 ${p.total ? pct + '%' : '-'} · 올린 지 ${p.ageDays}일`,
-      p.proposer ? ` · ${p.proposer}` : '');
-    let need = null;
-    if (!p.recommended && cfg && (p.status === 'open' || p.status === 'hold')) {
-      const parts = [];
-      if (p.total < cfg.minVotes) parts.push(`투표 ${cfg.minVotes - p.total}명 더`);
-      if (!p.total || p.up < cfg.approvalRatio * p.total - 1e-9) parts.push(`찬성률 ${Math.round(cfg.approvalRatio * 100)}% 이상`);
-      if (p.ageDays < cfg.minDays) parts.push(`${cfg.minDays - p.ageDays}일 더`);
-      if (parts.length) need = h('p', { class: 'prop-need' }, `추천까지: ${parts.join(' · ')}`);
-    }
+    const meta = p.createdAt !== undefined && h('p', { class: 'prop-meta' },
+      [p.up !== undefined && `찬성 ${p.up} · 반대 ${p.down}`, fmtDate(p.createdAt), p.proposer].filter(Boolean).join(' · '));
     const reason = p.reason ? h('p', { class: 'prop-reason' }, `관리자 메모: ${p.reason}`) : null;
-    return h('div', { class: 'prop-body' }, head, changes, meta, need, reason);
+    return h('div', { class: 'prop-body' }, head, changes, meta, reason);
   }
 
   function historyItem(x) {
@@ -206,16 +213,54 @@
       h('span', { class: `badge badge-act-${x.action}` }, ACTION_LABEL[x.action] || x.action),
       h('span', { class: 'history-name' }, x.name),
       h('span', { class: 'muted' }, ` ${fmtDateTime(x.at)}`),
+      x.by && h('span', { class: 'muted' }, ` · ${x.by}`),
       x.reason && h('span', { class: 'history-reason' }, ` · 사유: ${x.reason}`));
   }
 
-  function criteriaText(cfg) {
-    return `투표 ${cfg.minVotes}명 이상 · 찬성 ${Math.round(cfg.approvalRatio * 100)}% 이상 · ${cfg.minDays}일 이상이면 추천 · 등록은 관리자가 결정`;
+  /* ---------- a task's change history (teachers and admin) ---------- */
+
+  const at = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+  /** What changed in a task from one version to the next, in a few words. */
+  function describeTaskChange(prev, cur, all = []) {
+    if (cur.action === 'before') return '이력을 남기기 전의 내용';
+    if (cur.action === 'create') return '업무 추가';
+    if (cur.action === 'restore') { const v = all.find((x) => x.rev === cur.restoredFrom); return v && v.at ? `${at(v.at)} 내용으로 되돌림` : '예전 내용으로 되돌림'; }
+    const head = cur.action === 'seed' ? '기본 목록 반영: ' : '';
+    if (!prev) return `${head}업무 고침`;
+    const parts = diffSummary(prev.task, cur.task).map((d) => d.label);
+    return head + (parts.length ? `${parts.join(', ')} 고침` : '바뀐 내용 없음');
+  }
+
+  /**
+   * The list of a task's versions, newest first. With `restore` (teacher page), any older version can be brought back:
+   * restore(version) returns a promise.
+   */
+  async function taskHistoryDialog(task, { restore } = {}) {
+    let data;
+    try { data = await api(`/api/tasks/${encodeURIComponent(task.id)}/history`); } catch (e) { banner(e.message, 'error'); return; }
+    const dlg = h('dialog', { class: 'dialog dialog-wide', 'aria-label': '업무 변경 기록' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const vs = data.versions;
+    append(dlg, h('h2', {}, '업무 변경 기록'),
+      h('p', { class: 'meta' }, `${task.name} · 최근 50번의 변경. 해마다의 기록은 바뀌지 않습니다.`),
+      h('ol', { class: 'hist' }, vs.map((v, i) => h('li', { class: i === 0 ? 'now' : '' },
+        h('span', { class: 'hist-at' }, v.at ? at(v.at) : '—'),
+        h('span', { class: 'hist-what' }, describeTaskChange(vs[i + 1] || null, v, vs), h('span', { class: 'hist-by' }, ` · ${v.by || '이름 없음'}`)),
+        i === 0 ? h('span', { class: 'hist-tag' }, '지금')
+          : restore ? h('button', { type: 'button', class: 'btn btn-small', onclick: async () => {
+            if (!(await askConfirm(`${v.at ? at(v.at) : '처음'} 내용으로 되돌릴까요? 지금 내용도 기록에 남습니다.`, { ok: '되돌리기' }))) return;
+            try { await restore(v); close(); } catch (e) { banner(e.message, 'error'); }
+          } }, '이 내용으로 되돌리기') : h('span')))),
+      h('div', { class: 'dialog-actions' }, h('button', { type: 'button', class: 'btn', onclick: close }, '닫기')));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
   }
 
   window.WT = {
-    CATS, SCHOOL_MONTHS, ACTION_LABEL, STATUS_LABEL, catClass, h, append, clear, esc, api, monthsOf, schoolIndex, periodText,
+    CATS, SCHOOL_MONTHS, ACTION_LABEL, STATUS_LABEL, catClass, h, append, clear, icon, esc, api, monthsOf, schoolIndex, periodText,
     schoolYearOf, ymd, fmtDate, fmtDateTime, parseYmd, sortTasks, stepsToText, textToSteps,
-    diffSummary, sameTask, banner, askConfirm, legend, proposalBody, historyItem, criteriaText,
+    diffSummary, sameTask, banner, askConfirm, legend, proposalBody, historyItem, at, describeTaskChange, taskHistoryDialog,
   };
 })();

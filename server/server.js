@@ -17,9 +17,9 @@ const os = require('node:os');
 const APP_ROOT = path.resolve(__dirname, '..');
 
 const CATEGORIES = ['교무·학사', '생활지도', '안전·보건', '진로진학', '교육과정', '행정·예산', '기타'];
-const DEFAULT_CONFIG = { minVotes: 10, minDays: 7, approvalRatio: 0.8, port: 8080, host: '0.0.0.0' };
-const SEED_PROPOSER = '기본 목록 업데이트';
-const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_CONFIG = { port: 8080, host: '0.0.0.0' };
+const SEED_BY = '기본 목록';
+const MAX_TASK_VERSIONS = 50;
 const MAX_BODY = 256 * 1024;
 const MAX_UPLOAD = 20 * 1024 * 1024;
 const PBKDF2_ITERATIONS = 200000;
@@ -64,9 +64,6 @@ function writeJsonAtomic(file, data) {
 function normalizeConfig(raw) {
   const c = { ...DEFAULT_CONFIG };
   const r = raw && typeof raw === 'object' ? raw : {};
-  if (Number.isInteger(r.minVotes) && r.minVotes >= 1) c.minVotes = r.minVotes;
-  if (Number.isInteger(r.minDays) && r.minDays >= 0) c.minDays = r.minDays;
-  if (typeof r.approvalRatio === 'number' && r.approvalRatio > 0 && r.approvalRatio <= 1) c.approvalRatio = r.approvalRatio;
   if (Number.isInteger(r.port) && r.port >= 0 && r.port <= 65535) c.port = r.port;
   if (typeof r.host === 'string' && r.host.trim()) c.host = r.host.trim();
   return c;
@@ -198,15 +195,24 @@ function createApp(opts = {}) {
       s.proposals = Array.isArray(s.proposals) ? [...s.proposals] : [];
       s.history = Array.isArray(s.history) ? [...s.history] : [];
       s.records = Array.isArray(s.records) ? [...s.records] : [];
+      s.deletedTasks = Array.isArray(s.deletedTasks) ? [...s.deletedTasks] : [];
+      s.seedOffers = Array.isArray(s.seedOffers) ? [...s.seedOffers] : [];
       s.seed = s.seed && typeof s.seed === 'object' ? s.seed : { version: 0, seen: {} };
       s.seed.seen = s.seed.seen && typeof s.seed.seen === 'object' ? s.seed.seen : {};
     } else {
-      s = { version: 1, tasks: [], proposals: [], history: [], records: [], seed: { version: seed.version || 1, seen: {} } };
+      s = { version: 1, tasks: [], deletedTasks: [], proposals: [], seedOffers: [], history: [], records: [], seed: { version: seed.version || 1, seen: {} } };
       for (const st of seed.tasks || []) {
         const t = validateTask(st);
         s.tasks.push({ id: newId('t'), ...t, seedKey: st.key });
         s.seed.seen[st.key] = taskHash(t);
       }
+      writeJsonAtomic(storeFile, s);
+    }
+    // Before the app let teachers edit the list, default-list updates waited as proposals: they become offers.
+    const moved = s.proposals.filter((p) => p.seedKey && (p.status === 'open' || p.status === 'hold'));
+    if (moved.length) {
+      for (const p of moved) s.seedOffers.push({ id: p.id, type: p.type, targetId: p.targetId, task: p.task, seedKey: p.seedKey, createdAt: p.createdAt });
+      s.proposals = s.proposals.filter((p) => !moved.includes(p));
       writeJsonAtomic(storeFile, s);
     }
     applySeedUpdate(s);
@@ -215,7 +221,7 @@ function createApp(opts = {}) {
 
   /**
    * A newer seed.json (shipped with an app update) never overwrites the school's list.
-   * New or changed default tasks become proposals that the school's admin decides on.
+   * New or changed default tasks wait as offers that the school's admin puts in or skips.
    */
   function applySeedUpdate(s) {
     const version = seed.version || 1;
@@ -229,15 +235,12 @@ function createApp(opts = {}) {
       s.seed.seen[st.key] = h;
       if (existing && sameTask(existing, t)) continue;
       if (!existing && known) continue; // the school does not use this task any more
-      const pending = s.proposals.find((p) => p.seedKey === st.key && (p.status === 'open' || p.status === 'hold'));
+      const pending = s.seedOffers.find((o) => o.seedKey === st.key);
       if (pending) {
         pending.task = t;
         continue;
       }
-      s.proposals.push({
-        id: newId('p'), type: existing ? 'edit' : 'new', targetId: existing ? existing.id : null, proposer: SEED_PROPOSER,
-        task: t, status: 'open', reason: '', createdAt: now(), votes: [], seedKey: st.key,
-      });
+      s.seedOffers.push({ id: newId('o'), type: existing ? 'edit' : 'new', targetId: existing ? existing.id : null, task: t, seedKey: st.key, createdAt: now() });
     }
     s.seed.version = version;
     writeJsonAtomic(storeFile, s);
@@ -245,36 +248,65 @@ function createApp(opts = {}) {
 
   const save = () => writeJsonAtomic(storeFile, store);
 
-  function stats(p) {
-    const up = p.votes.filter((v) => v.vote === 'up').length;
-    const down = p.votes.filter((v) => v.vote === 'down').length;
-    const total = up + down;
-    const pct = total ? Math.round((up / total) * 10000) / 10000 : 0;
-    const ageDays = Math.max(0, Math.floor((now() - p.createdAt) / DAY_MS));
-    // Compare with exact counts (not the rounded pct) so 79.996% is not treated as 80%.
-    const ratioOk = total > 0 && up >= config.approvalRatio * total - 1e-9;
-    const recommended = (p.status === 'open' || p.status === 'hold') && total >= config.minVotes && ratioOk && ageDays >= config.minDays;
-    return { up, down, total, pct, ageDays, recommended };
-  }
-
-  function viewProposal(p, voter) {
+  /** A proposal left from before the list could be edited directly (teachers voted on them then). */
+  function viewProposal(p) {
     const target = p.type === 'edit' ? store.tasks.find((t) => t.id === p.targetId) : null;
-    const mine = voter ? p.votes.find((v) => v.voter === voter) : null;
     return {
       id: p.id, type: p.type, targetId: p.targetId, proposer: p.proposer, task: p.task, status: p.status,
       reason: p.reason || '', createdAt: p.createdAt, decidedAt: p.decidedAt || null,
       before: target ? taskFields(target) : null, targetMissing: p.type === 'edit' && !target,
-      ...stats(p), myVote: mine ? mine.vote : null,
+      up: p.votes.filter((v) => v.vote === 'up').length, down: p.votes.filter((v) => v.vote === 'down').length,
     };
   }
 
-  const byRecommended = (a, b) => (b.recommended - a.recommended) || (b.createdAt - a.createdAt);
   const recentHistory = (n) => store.history.slice(-n).reverse();
   const findProposal = (id) => {
     const p = store.proposals.find((x) => x.id === id);
     if (!p) throw new HttpError(404, '해당 의견을 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
     return p;
   };
+
+  /* ---------- the task list (anyone may add or edit; only the admin deletes) ---------- */
+
+  const nameKey = (n) => n.replace(/\s+/g, '').toLowerCase();
+  const viewTask = (t) => ({ id: t.id, rev: t.rev || 1, ...taskFields(t) });
+  function findTask(id) {
+    const t = store.tasks.find((x) => x.id === id);
+    if (!t) throw new HttpError(404, '업무를 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
+    return t;
+  }
+  function checkName(name, exceptId) {
+    const same = store.tasks.find((x) => x.id !== exceptId && nameKey(x.name) === nameKey(name));
+    if (same) throw bad(`같은 이름의 업무 '${same.name}'이(가) 이미 있습니다. 그 업무를 열어 고쳐 주세요.`);
+  }
+  function taskVersion(t, by, action, extra = {}) {
+    if (!Array.isArray(t.versions)) t.versions = [];
+    t.versions.push({ rev: t.rev, at: now(), by, action, task: taskFields(t), ...extra });
+    if (t.versions.length > MAX_TASK_VERSIONS) t.versions.splice(0, t.versions.length - MAX_TASK_VERSIONS);
+  }
+  /** Tasks from before edits were kept start their history with the state they had. */
+  function ensureTaskVersions(t) {
+    if (!t.rev) t.rev = 1;
+    if (!Array.isArray(t.versions) || !t.versions.length) t.versions = [{ rev: t.rev, at: 0, by: '', action: 'before', task: taskFields(t) }];
+  }
+  function addTask(fields, by, extra = {}) {
+    const t = { id: newId('t'), ...fields, ...extra, rev: 1, versions: [] };
+    taskVersion(t, by, 'create');
+    store.tasks.push(t);
+    return t;
+  }
+  function editTask(t, fields, by, action, extra) {
+    ensureTaskVersions(t);
+    Object.assign(t, fields, { rev: t.rev + 1 });
+    // Records keep the step names they were written with, so editing a task never changes past records.
+    taskVersion(t, by, action, extra);
+  }
+  const log = (action, name, by = '', reason = '') => store.history.push({ at: now(), action, name, by, reason });
+  const recordCount = (id) => store.records.filter((r) => r.taskId === id).length;
+  function viewOffer(o) {
+    const target = o.type === 'edit' ? store.tasks.find((t) => t.id === o.targetId) : null;
+    return { id: o.id, type: o.type, task: o.task, createdAt: o.createdAt, before: target ? taskFields(target) : null, targetMissing: o.type === 'edit' && !target };
+  }
 
   function adminConfigured() {
     return fs.existsSync(adminFile);
@@ -387,46 +419,53 @@ function createApp(opts = {}) {
     let mt;
 
     if (p === '/api/config' && m === 'GET') {
-      return send(res, 200, { minVotes: config.minVotes, minDays: config.minDays, approvalRatio: config.approvalRatio, categories: CATEGORIES, version });
+      return send(res, 200, { categories: CATEGORIES, version });
     }
     if (p === '/api/tasks' && m === 'GET') {
-      return send(res, 200, { tasks: store.tasks.map((t) => ({ id: t.id, ...taskFields(t) })) });
+      return send(res, 200, { tasks: store.tasks.map(viewTask) });
     }
-    if (p === '/api/proposals' && m === 'GET') {
-      const voter = url.searchParams.get('voter') || '';
-      const list = store.proposals.filter((x) => x.status === 'open' || x.status === 'hold').map((x) => viewProposal(x, voter)).sort(byRecommended);
-      return send(res, 200, { proposals: list, history: recentHistory(10) });
-    }
-    if (p === '/api/proposals' && m === 'POST') {
+    if (p === '/api/tasks' && m === 'POST') {
       const b = await body(req);
-      const type = b.type;
-      if (type !== 'new' && type !== 'edit') throw bad('의견 종류(새 업무/수정)가 올바르지 않습니다.');
-      const proposer = str(b.proposer, '이름', 0, 30);
-      const task = validateTask(b.task);
-      let targetId = null;
-      if (type === 'edit') {
-        const target = store.tasks.find((t) => t.id === b.targetId);
-        if (!target) throw bad('고칠 업무를 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
-        if (sameTask(target, task)) throw bad('바뀐 내용이 없습니다. 고칠 내용을 적어 주세요.');
-        targetId = target.id;
-      }
-      const prop = { id: newId('p'), type, targetId, proposer, task, status: 'open', reason: '', createdAt: now(), votes: [] };
-      store.proposals.push(prop);
+      const fields = validateTask(b.task);
+      checkName(fields.name);
+      const by = byName(b.by);
+      const t = addTask(fields, by);
+      log('createTask', t.name, by);
       save();
-      return send(res, 201, { proposal: viewProposal(prop, '') });
+      return send(res, 201, { task: viewTask(t) });
     }
-    if ((mt = p.match(/^\/api\/proposals\/([\w-]+)\/vote$/)) && m === 'POST') {
+    if ((mt = p.match(/^\/api\/tasks\/([\w-]+)$/)) && m === 'PUT') {
       const b = await body(req);
-      const voter = str(b.voter, '투표자 ID', 8, 64);
-      if (!/^[A-Za-z0-9_-]+$/.test(voter)) throw bad('투표자 ID 형식이 올바르지 않습니다.');
-      if (b.vote !== 'up' && b.vote !== 'down') throw bad('찬성 또는 반대를 골라 주세요.');
-      const prop = findProposal(mt[1]);
-      if (prop.status !== 'open') throw bad('투표가 진행 중인 의견이 아닙니다.');
-      const mine = prop.votes.find((v) => v.voter === voter);
-      if (mine) mine.vote = b.vote;
-      else prop.votes.push({ voter, vote: b.vote });
+      const t = findTask(mt[1]);
+      const fields = validateTask(b.task);
+      if (b.rev !== (t.rev || 1)) throw new HttpError(409, '다른 분이 먼저 이 업무를 고쳤습니다. 화면을 새로 고친 뒤 다시 고쳐 주세요.');
+      if (sameTask(t, fields)) throw bad('바뀐 내용이 없습니다.');
+      checkName(fields.name, t.id);
+      const by = byName(b.by);
+      editTask(t, fields, by, 'edit');
+      log('editTask', t.name, by);
       save();
-      return send(res, 200, { proposal: viewProposal(prop, voter) });
+      return send(res, 200, { task: viewTask(t) });
+    }
+    if ((mt = p.match(/^\/api\/tasks\/([\w-]+)\/history$/)) && m === 'GET') {
+      const t = findTask(mt[1]);
+      const versions = (Array.isArray(t.versions) && t.versions.length ? t.versions : [{ rev: t.rev || 1, at: 0, by: '', action: 'before', task: taskFields(t) }]).slice().reverse();
+      return send(res, 200, { versions });
+    }
+    if ((mt = p.match(/^\/api\/tasks\/([\w-]+)\/restore$/)) && m === 'POST') {
+      const b = await body(req);
+      const t = findTask(mt[1]);
+      ensureTaskVersions(t);
+      if (b.rev !== t.rev) throw new HttpError(409, '다른 분이 먼저 이 업무를 고쳤습니다. 화면을 새로 고친 뒤 다시 해 주세요.');
+      const v = t.versions.find((x) => x.rev === b.to);
+      if (!v) throw new HttpError(404, '되돌릴 내용을 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
+      const fields = validateTask(v.task);
+      checkName(fields.name, t.id);
+      const by = byName(b.by);
+      editTask(t, fields, by, 'restore', { restoredFrom: v.rev });
+      log('editTask', t.name, by);
+      save();
+      return send(res, 200, { task: viewTask(t) });
     }
 
     if (p === '/api/records' && m === 'GET') {
@@ -584,7 +623,8 @@ function createApp(opts = {}) {
     }
     if (p === '/api/admin/proposals' && m === 'GET') {
       requireAdmin(req);
-      const list = store.proposals.filter((x) => x.status !== 'approved').map((x) => viewProposal(x, '')).sort(byRecommended);
+      // Proposals left from before the list could be edited directly: the admin still decides on them.
+      const list = store.proposals.filter((x) => x.status === 'open' || x.status === 'hold').map((x) => viewProposal(x)).sort((a, b) => b.createdAt - a.createdAt);
       return send(res, 200, { proposals: list, history: recentHistory(50) });
     }
     if ((mt = p.match(/^\/api\/admin\/proposals\/([\w-]+)\/decision$/)) && m === 'POST') {
@@ -593,29 +633,83 @@ function createApp(opts = {}) {
       const prop = findProposal(mt[1]);
       const action = b.action;
       const reason = str(b.reason, '결정 사유', 0, 300);
-      const allowed = { open: ['approve', 'hold', 'reject'], hold: ['approve', 'reject', 'reopen'], rejected: ['reopen'], approved: [] }[prop.status] || [];
-      if (!['approve', 'reject', 'hold', 'reopen'].includes(action)) throw bad('결정 종류가 올바르지 않습니다.');
+      const allowed = { open: ['approve', 'hold', 'reject'], hold: ['approve', 'reject'], rejected: [], approved: [] }[prop.status] || [];
+      if (!['approve', 'reject', 'hold'].includes(action)) throw bad('결정 종류가 올바르지 않습니다.');
       if (!allowed.includes(action)) throw bad('지금 상태에서는 할 수 없는 결정입니다. 화면을 새로 고쳐 주세요.');
       if (action === 'approve') {
         if (prop.type === 'new') {
-          const t = { id: newId('t'), ...taskFields(prop.task) };
-          if (prop.seedKey) t.seedKey = prop.seedKey;
-          store.tasks.push(t);
-          prop.resultId = t.id;
+          checkName(prop.task.name);
+          prop.resultId = addTask(taskFields(prop.task), prop.proposer || '').id;
         } else {
           const target = store.tasks.find((t) => t.id === prop.targetId);
           if (!target) throw bad('고칠 대상 업무가 목록에 없습니다. 이 의견은 반려해 주세요.');
-          Object.assign(target, taskFields(prop.task));
-          // Records keep the step names they were written with, so editing a task never changes past records.
+          checkName(prop.task.name, target.id);
+          editTask(target, taskFields(prop.task), prop.proposer || '', 'edit');
           prop.resultId = target.id;
         }
       }
-      prop.status = { approve: 'approved', reject: 'rejected', hold: 'hold', reopen: 'open' }[action];
+      prop.status = { approve: 'approved', reject: 'rejected', hold: 'hold' }[action];
       prop.reason = reason;
       prop.decidedAt = now();
       store.history.push({ at: now(), action, proposalId: prop.id, type: prop.type, name: prop.task.name, reason });
       save();
-      return send(res, 200, { proposal: viewProposal(prop, '') });
+      return send(res, 200, { proposal: viewProposal(prop) });
+    }
+
+    if (p === '/api/admin/tasks' && m === 'GET') {
+      requireAdmin(req);
+      const last = (t) => (Array.isArray(t.versions) && t.versions.length ? t.versions[t.versions.length - 1] : null);
+      return send(res, 200, {
+        tasks: store.tasks.map((t) => ({ ...viewTask(t), records: recordCount(t.id), changedAt: (last(t) || {}).at || 0, changedBy: (last(t) || {}).by || '' })),
+        deleted: store.deletedTasks.map((t) => ({ id: t.id, name: t.name, category: t.category, deletedAt: t.deletedAt, records: recordCount(t.id) })).reverse(),
+        offers: store.seedOffers.map(viewOffer),
+        history: recentHistory(50),
+      });
+    }
+    if ((mt = p.match(/^\/api\/admin\/tasks\/([\w-]+)$/)) && m === 'DELETE') {
+      requireAdmin(req);
+      const t = findTask(mt[1]);
+      // Kept aside with its records, so a deletion can be undone.
+      store.tasks = store.tasks.filter((x) => x !== t);
+      store.deletedTasks.push({ ...t, deletedAt: now() });
+      log('deleteTask', t.name);
+      save();
+      return send(res, 200, { ok: true });
+    }
+    if ((mt = p.match(/^\/api\/admin\/tasks\/([\w-]+)\/restore$/)) && m === 'POST') {
+      requireAdmin(req);
+      const d = store.deletedTasks.find((x) => x.id === mt[1]);
+      if (!d) throw new HttpError(404, '되살릴 업무가 없습니다. 화면을 새로 고쳐 주세요.');
+      checkName(d.name);
+      const { deletedAt, ...t } = d;
+      store.deletedTasks = store.deletedTasks.filter((x) => x !== d);
+      store.tasks.push(t);
+      log('restoreTask', t.name);
+      save();
+      return send(res, 200, { task: viewTask(t) });
+    }
+    if ((mt = p.match(/^\/api\/admin\/offers\/([\w-]+)$/)) && m === 'POST') {
+      requireAdmin(req);
+      const b = await body(req);
+      const o = store.seedOffers.find((x) => x.id === mt[1]);
+      if (!o) throw new HttpError(404, '이미 처리한 기본 업무입니다. 화면을 새로 고쳐 주세요.');
+      if (b.action !== 'apply' && b.action !== 'skip') throw bad('넣기 또는 넘기기를 골라 주세요.');
+      if (b.action === 'apply') {
+        const fields = validateTask(o.task);
+        if (o.type === 'edit') {
+          const target = store.tasks.find((t) => t.id === o.targetId);
+          if (!target) throw bad('고칠 업무가 목록에 없습니다. 넘겨 주세요.');
+          checkName(fields.name, target.id);
+          editTask(target, fields, SEED_BY, 'seed');
+        } else {
+          checkName(fields.name);
+          addTask(fields, SEED_BY, { seedKey: o.seedKey });
+        }
+      }
+      store.seedOffers = store.seedOffers.filter((x) => x !== o);
+      log(b.action === 'apply' ? 'seedApply' : 'seedSkip', o.task.name);
+      save();
+      return send(res, 200, { ok: true });
     }
 
     if ((mt = p.match(/^\/api\/admin\/records\/([\w-]+)\/(\d{4})$/)) && m === 'DELETE') {
@@ -629,8 +723,8 @@ function createApp(opts = {}) {
       return send(res, 200, { ok: true });
     }
 
-    const known = ['/api/config', '/api/tasks', '/api/proposals', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/proposals', '/api/records'];
-    if (known.includes(p) || /^\/api\/(admin\/)?proposals\/[\w-]+\/(vote|decision)$/.test(p) || /^\/api\/(admin\/)?records\/[\w-]+\/\d{4}(\/files(\/[\w-]+(\/restore)?)?|\/history|\/restore)?$/.test(p) || /^\/api\/files\/[\w-]+$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
+    const known = ['/api/config', '/api/tasks', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/proposals', '/api/admin/tasks', '/api/records'];
+    if (known.includes(p) || /^\/api\/(admin\/)?tasks\/[\w-]+(\/history|\/restore)?$/.test(p) || /^\/api\/admin\/(proposals\/[\w-]+\/decision|offers\/[\w-]+)$/.test(p) || /^\/api\/(admin\/)?records\/[\w-]+\/\d{4}(\/files(\/[\w-]+(\/restore)?)?|\/history|\/restore)?$/.test(p) || /^\/api\/files\/[\w-]+$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
     throw new HttpError(404, '없는 주소입니다.');
   }
 

@@ -1,4 +1,4 @@
-﻿# 자료 백업: C:\BoilrangData\backups 에 날짜·시각이 붙은 ZIP(업무·의견·기록·올린 파일·설정)을 만든다.
+﻿# 자료 백업: C:\BoilrangData\backups 에 날짜·시각이 붙은 ZIP(업무 목록·기록·올린 파일·설정)을 만든다.
 #   -Auto(작업 스케줄러, 매일 12:30 · 17:30): 지난 백업 뒤 바뀐 것이 없으면 건너뛴다
 #   손으로: 프로그램 폴더에서  powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
 # 백업 ZIP 은 USB 등 다른 곳에도 가끔 복사해 두세요(PC 가 고장 나도 살릴 수 있게). 되살리기: scripts\restore.ps1
