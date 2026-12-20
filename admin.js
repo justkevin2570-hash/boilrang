@@ -66,7 +66,7 @@
         data.offers.map((o) => h('div', { class: 'prop' },
           WT.proposalBody({ ...o, status: 'open' }),
           h('div', { class: 'votes' },
-            h('button', { type: 'button', class: 'btn btn-small btn-p', disabled: o.targetMissing, onclick: () => act(() => call(`/api/admin/offers/${o.id}`, { method: 'POST', body: { action: 'apply' } }), `'${o.task.name}'을(를) 목록에 넣었습니다.`) }, '넣기'),
+            h('button', { type: 'button', class: 'btn btn-small btn-acc', disabled: o.targetMissing, onclick: () => act(() => call(`/api/admin/offers/${o.id}`, { method: 'POST', body: { action: 'apply' } }), `'${o.task.name}'을(를) 목록에 넣었습니다.`) }, '넣기'),
             h('button', { type: 'button', class: 'btn btn-small', onclick: () => act(() => call(`/api/admin/offers/${o.id}`, { method: 'POST', body: { action: 'skip' } })) }, '넘기기'))))));
     }
 
@@ -79,7 +79,7 @@
           return h('div', { class: 'prop' },
             h('div', {}, WT.proposalBody(p), reason),
             h('div', { class: 'votes' },
-              h('button', { type: 'button', class: 'btn btn-small btn-p', disabled: p.targetMissing, onclick: () => decide('approve') }, '등록'),
+              h('button', { type: 'button', class: 'btn btn-small btn-acc', disabled: p.targetMissing, onclick: () => decide('approve') }, '등록'),
               p.status === 'open' && h('button', { type: 'button', class: 'btn btn-small', onclick: () => decide('hold') }, '보류'),
               h('button', { type: 'button', class: 'btn btn-small btn-danger', onclick: () => decide('reject') }, '반려')));
         })));

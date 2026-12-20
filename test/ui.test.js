@@ -186,27 +186,43 @@ ui('변경 기록: 실수로 지운 메모와 파일을 되살린다', async (t)
   assert.deepEqual(errors, []);
 });
 
-ui('타임라인: 내 업무의 작년 · 올해 막대와 오늘 선이 그려진다', async (t) => {
+ui('타임라인: 분류별로 끝낸 단계 · 남은 단계 · 작년 선 · 오늘 선이 그려진다', async (t) => {
   const s = await start(t);
   await seedExam(s);
   const { page, errors } = await browserPage(t);
   await page.goto(s.url('#/home'));
   await page.evaluate((ids) => localStorage.setItem('wt.mine.v1', JSON.stringify(ids)), [s.idOf('2학기 기말고사'), s.idOf('학년말 성적 처리'), s.idOf('학교 축제')]);
   await page.getByRole('link', { name: '타임라인', exact: true }).click();
-  await page.getByRole('heading', { name: '2026학년도 타임라인', exact: true }).waitFor();
-  const row = (name) => page.locator('a.tl-row', { hasText: name });
-  assert.equal(await row('2학기 기말고사').locator('.tl-bar.past').count(), 1);
-  assert.equal(await row('2학기 기말고사').locator('.tl-bar.cur.going').count(), 1);
-  assert.equal(await row('학년말 성적 처리').locator('.tl-bar.past').count(), 1);
-  assert.equal(await row('학교 축제').locator('.tl-bar.plan').count(), 1);
-  assert.match(await row('2학기 기말고사').getAttribute('aria-label'), /2025학년도 11\.24 – 12\.23, 2026학년도 11\.23 – 12\.19 · 진행 중/);
-  // In time order: 축제(10월) before 기말고사(11월) before 성적 처리(12월).
-  assert.deepEqual(await page.locator('a.tl-row .tl-name').allInnerTexts(), ['학교 축제', '2학기 기말고사', '학년말 성적 처리']);
-  assert.equal(await page.locator('a.tl-row').first().locator('.tl-today').count(), 1);
+  await page.getByRole('heading', { name: '2026학년도', exact: true }).waitFor();
+  const row = (name) => page.locator('a.tl-task', { hasText: name });
+  const exam = row('2학기 기말고사');
+  assert.equal(await exam.locator('.tl-past').count(), 1);
+  assert.equal(await exam.locator('.tl-seg.done').count(), 2);
+  assert.equal(await exam.locator('.tl-seg.going').count(), 1);
+  assert.equal(await exam.locator('.tl-seg.left').count(), 2);
+  assert.equal(await exam.getAttribute('aria-label'), '2학기 기말고사: 2 / 5 단계');
+  assert.equal(await row('학년말 성적 처리').locator('.tl-seg.hatch').count(), 1);
+  assert.equal(await row('학년말 성적 처리').getAttribute('aria-label'), '학년말 성적 처리: 3일 뒤 시작 예상');
+  assert.match(await row('학교 축제').getAttribute('aria-label'), /보통 /);
+  assert.equal(await page.locator('.tl-today').count(), 1);
+  assert.equal(await page.locator('.tl-pill').innerText(), '오늘 12.19');
+  // Groups fold to one line.
+  const grp = page.locator('.tl-grp-btn', { hasText: '교무·학사' });
+  await grp.click();
+  assert.equal(await grp.getAttribute('aria-expanded'), 'false');
+  assert.equal(await exam.count(), 0);
+  assert.equal(await page.locator('.tl-mini').count(), 2);
+  await grp.click();
+  await exam.waitFor();
+  // Two months around today: steps carry their names.
+  await page.getByRole('button', { name: '두 달', exact: true }).click();
+  await exam.locator('.tl-seg', { hasText: '문항 출제·검토' }).waitFor();
+  await page.getByRole('button', { name: '1년', exact: true }).click();
+  await page.locator('.tl:not(.split)').waitFor();
   await page.getByRole('link', { name: '모든 업무', exact: true }).click();
-  await page.waitForFunction(() => document.querySelectorAll('a.tl-row').length === 25);
+  await page.waitForFunction(() => document.querySelectorAll('a.tl-task').length === 25);
   await page.getByRole('link', { name: '2025학년도', exact: true }).click();
-  await page.getByRole('heading', { name: '2025학년도 타임라인', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '2025학년도', exact: true }).waitFor();
   assert.equal(await page.locator('.tl-today').count(), 0);
   await row('2학기 기말고사').click();
   await page.getByRole('heading', { name: '2학기 기말고사', exact: true }).waitFor();
@@ -230,7 +246,7 @@ ui('휴대폰 폭에서도 옆으로 넘치지 않는다', async (t) => {
   await page.goto(s.url('#/all'));
   await page.evaluate((ids) => localStorage.setItem('wt.mine.v1', JSON.stringify(ids)), [s.idOf('2학기 기말고사'), s.idOf('학년말 성적 처리')]);
   await page.goto(s.url('#/all'));
-  await page.getByRole('button', { name: '+ 업무 추가', exact: true }).click();
+  await page.locator('.page-hd').getByRole('button', { name: '업무 추가', exact: true }).click();
   await page.getByRole('button', { name: '단계 · 시기 · 설명 더 적기', exact: true }).click();
   const dlgOver = await page.evaluate(() => { const d = document.querySelector('dialog'); return d.scrollWidth - d.clientWidth; });
   assert.ok(dlgOver <= 1, `업무 추가 창: ${dlgOver}px 넘침`);
@@ -240,6 +256,11 @@ ui('휴대폰 폭에서도 옆으로 넘치지 않는다', async (t) => {
     await page.locator('#view > *').first().waitFor();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(over <= 1, `${hash}: ${over}px 넘침`);
+    if (hash === '#/year') {
+      // The phone shows month cards: what is under way sits under this month.
+      await page.locator('.tl-month', { hasText: '지금' }).locator('.tl-card', { hasText: '2학기 기말고사' }).waitFor();
+      assert.equal(await page.locator('.tl-box').isVisible(), false);
+    }
   }
   assert.deepEqual(errors, []);
 });
@@ -250,7 +271,7 @@ ui('업무 추가: 비슷한 업무를 알려 주고, 그 업무의 단계를 �
   await page.goto(s.url('#/home'));
   await page.evaluate(() => localStorage.setItem('wt.name', JSON.stringify('박교사')));
   await page.goto(s.url('#/all'));
-  await page.getByRole('button', { name: '+ 업무 추가', exact: true }).click();
+  await page.locator('.page-hd').getByRole('button', { name: '업무 추가', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: '업무 추가', exact: true });
   await dlg.getByLabel('업무 이름', { exact: true }).fill('3학년 2학기 기말고사');
   await dlg.locator('.tdlg-sim', { hasText: '2학기 기말고사' }).waitFor();
@@ -271,7 +292,7 @@ ui('업무 추가: 비슷한 업무를 알려 주고, 그 업무의 단계를 �
 
   // A quick one: a name, a category, Enter.
   await page.goto(s.url('#/all'));
-  await page.getByRole('button', { name: '+ 업무 추가', exact: true }).click();
+  await page.locator('.page-hd').getByRole('button', { name: '업무 추가', exact: true }).click();
   await dlg.getByLabel('업무 이름', { exact: true }).fill('교내 독서 행사');
   await dlg.getByRole('button', { name: '기타', exact: true }).click();
   await dlg.getByLabel('업무 이름', { exact: true }).press('Enter');
@@ -282,7 +303,7 @@ ui('업무 추가: 비슷한 업무를 알려 주고, 그 업무의 단계를 �
 
   // The same name again is refused, with the reason in the dialog.
   await page.goto(s.url('#/all'));
-  await page.getByRole('button', { name: '+ 업무 추가', exact: true }).click();
+  await page.locator('.page-hd').getByRole('button', { name: '업무 추가', exact: true }).click();
   await dlg.getByLabel('업무 이름', { exact: true }).fill('학교축제');
   await dlg.getByRole('button', { name: '추가', exact: true }).click();
   await dlg.getByText(/같은 이름의 업무 '학교 축제'/).waitFor();

@@ -610,93 +610,286 @@
 
   /* ---------- 타임라인 ---------- */
 
+  const LS_RANGE = 'wt.tl.range';
+  const LS_CLOSED = 'wt.tl.closed';
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const mdOf = (d) => `${d.getMonth() + 1}.${d.getDate()}`;
+  const dayDiff = (a, b) => Math.round((b - a) / DAY);
+
+  /** How long a step usually takes: the older record's same step, else the task's own estimate. */
+  function stepDays(t, past, name, i) {
+    const p = past && past.steps.find((s) => s.name === name);
+    if (p && p.start) return Math.max(1, daysBetween(p.start, p.end || p.start));
+    const ts = t.steps.find((s) => s.name === name) || t.steps[i];
+    return Math.max(1, (ts && ts.days) || 3);
+  }
+
+  /**
+   * What one task's row shows in a school year: bar pieces, a thin line for the older record
+   * shifted to this year, and a short label. Pieces: fin (all done), done, going (done up to today),
+   * left (not done yet, placed where it should fall), hatch (not started: expected or usual time).
+   */
+  function tlRow(id, y) {
+    const t = state.byId.get(id);
+    const t0 = today();
+    const isNow = y === thisYear();
+    const cur = recordOf(id, y);
+    const past = pastRecord(id, y);
+    const out = { id, t, segs: [], past: null, label: '', strong: false, side: '', sub: '', steps: null };
+    let pastSpan = null;
+    if (past) {
+      const ps = recSpan({ ...past, done: true });
+      if (ps.start) {
+        const sh = y - past.year;
+        const a = shiftYear(WT.parseYmd(ps.start), sh);
+        const b = shiftYear(WT.parseYmd(ps.end || ps.start), sh);
+        pastSpan = { a, b: addDays(b, 1), year: past.year, start: ps.start, end: ps.end, days: ps.days };
+        out.past = pastSpan;
+      }
+    }
+    const yr = pastSpan && (pastSpan.year === y - 1 ? '작년' : `${pastSpan.year}년`);
+    if (cur) {
+      const going = !cur.done;
+      const proj = going && isNow;
+      let cursor = null;
+      cur.steps.forEach((s, i) => {
+        let a = WT.parseYmd(s.start);
+        let b = WT.parseYmd(s.end);
+        const est = stepDays(t, past, s.name, i);
+        if (s.done) {
+          a = a || b || cursor; b = b || a;
+          if (!a) return;
+          out.segs.push({ kind: going ? 'done' : 'fin', a, b: addDays(b, 1), name: s.name, title: `${s.name} · 끝냄` });
+          cursor = addDays(b, 1);
+        } else if (a) {
+          const end = b || (proj ? new Date(Math.max(t0, addDays(a, est - 1))) : a);
+          const stop = addDays(end, 1);
+          const split = proj ? Math.min(1, Math.max(0, (addDays(t0, 1) - a) / (stop - a))) : 1;
+          out.segs.push({ kind: 'going', a, b: stop, split, name: s.name, title: `${s.name} · 하는 중` });
+          cursor = stop;
+        } else if (proj) {
+          a = cursor && cursor > t0 ? cursor : addDays(t0, 1);
+          const stop = addDays(a, est);
+          out.segs.push({ kind: 'left', a, b: stop, name: s.name, title: `${s.name} · 남음(예상)` });
+          cursor = stop;
+        }
+      });
+      const n = cur.steps.length;
+      const done = cur.steps.filter((s) => s.done).length;
+      if (out.segs.length) {
+        out.steps = cur.steps.map((s) => (s.done ? 2 : s.start ? 1 : 0));
+        if (going) {
+          out.strong = true;
+          out.label = out.side = `${done} / ${n} 단계`;
+          const now = cur.steps.find((s) => !s.done);
+          out.sub = [now && `지금: ${now.name}`, pastSpan && pastSpan.end && `${yr}엔 ${md(pastSpan.end)}에 끝냄`].filter(Boolean).join(' · ');
+        } else {
+          const s = recSpan(cur);
+          out.label = span(s.start, s.end);
+          out.side = '끝냄';
+          out.sub = `${out.label}${s.days ? ` · ${s.days}일` : ''}`;
+        }
+        return out;
+      }
+    }
+    if (pastSpan) {
+      const diff = dayDiff(t0, pastSpan.a);
+      out.segs.push({ kind: 'hatch', a: pastSpan.a, b: pastSpan.b, title: `${yr} 날짜로 짐작` });
+      const pastText = `${yr}엔 ${span(pastSpan.start, pastSpan.end)}${pastSpan.days ? ` · ${pastSpan.days}일 걸림` : ''}`;
+      if (y < thisYear()) { out.label = out.side = '기록 없음'; }
+      else if (y > thisYear() || diff > 14) { out.label = `${mdOf(pastSpan.a)}쯤 시작 예상`; out.side = `${mdOf(pastSpan.a)}쯤`; }
+      else if (diff > 0) { out.label = `${diff}일 뒤 시작 예상`; out.side = `${diff}일 뒤`; }
+      else if (pastSpan.b > t0) { out.label = out.side = '지금쯤 시작'; }
+      else { out.label = `${yr}엔 ${span(pastSpan.start, pastSpan.end)}`; out.side = '기록 없음'; }
+      out.sub = pastText;
+      return out;
+    }
+    const ms = WT.monthsOf(t.startMonth, t.endMonth);
+    const yy = (m) => (m >= 3 ? y : y + 1);
+    const last = ms[ms.length - 1];
+    out.segs.push({ kind: 'hatch', a: new Date(yy(ms[0]), ms[0] - 1, 1), b: new Date(yy(last), last, 1), title: '날짜 기록 없음' });
+    out.label = out.side = `보통 ${WT.periodText(t)}`;
+    out.sub = '아직 날짜 기록 없음';
+    return out;
+  }
+
   function screenYear(year, showAll) {
     renderTop('year');
     const y = year || thisYear();
     const ids = showAll ? state.tasks.map((t) => t.id) : mine();
-    const yearStart = new Date(y, 2, 1);
+    const yd = (m, d) => new Date(m >= 3 ? y : y + 1, m - 1, d);
+    const yearStart = yd(3, 1);
     const yearEnd = new Date(y + 1, 2, 1);
-    const total = yearEnd - yearStart;
-    const pos = (d) => Math.min(1, Math.max(0, (d - yearStart) / total));
-    const pct = (x) => `${(x * 100).toFixed(2)}%`;
+    const term2 = yd(8, 16);
+    const t0 = today();
+    const todayIn = t0 >= yearStart && t0 < yearEnd;
+    const focus = todayIn ? t0 : yearStart;
+    const inTerm2 = focus >= term2;
+    let range = lsGet(LS_RANGE, 'year');
+    if (!['year', 'term', 'two'].includes(range)) range = 'year';
+    let S = yearStart;
+    let E = yearEnd;
+    if (range === 'term') [S, E] = inTerm2 ? [term2, yearEnd] : [yearStart, term2];
+    if (range === 'two') {
+      S = addDays(focus, -30);
+      if (S < yearStart) S = yearStart;
+      E = addDays(S, 61);
+      if (E > yearEnd) { E = yearEnd; S = addDays(E, -61); }
+    }
+    const pos = (d) => (d - S) / (E - S);
+    const C = (x) => Math.min(1, Math.max(0, x));
+    const pct = (x) => `${(x * 100).toFixed(3)}%`;
+    const vis = (a, b) => pos(b) > 0 && pos(a) < 1;
     const route = (yy, all) => `#/year/${yy}${all ? '/all' : ''}`;
+    const setRange = (r) => { lsSet(LS_RANGE, r); render(); };
+    const seg = (label, on, onclick, extra = {}) => h('button', { type: 'button', 'aria-pressed': String(on), onclick, ...extra }, label);
 
     const box = h('section', { class: 'wrap year' });
     append(view, box);
-    append(box, h('div', { class: 'year-hd' },
-      h('div', {}, h('h1', { class: 'page-h' }, `${y}학년도 타임라인`),
-        h('p', { class: 'page-sub' }, `${y}년 3월 – ${y + 1}년 2월 · 연한 막대는 ${y - 1}학년도 실제 날짜, 진한 막대는 ${y}학년도 기록입니다.`)),
-      h('div', { class: 'acts noprint' },
-        h('a', { class: 'btn', href: route(y - 1, showAll), 'aria-label': `${y - 1}학년도` }, `← ${y - 1}`),
-        y !== thisYear() && h('a', { class: 'btn', href: route(thisYear(), showAll) }, '올해'),
-        h('a', { class: 'btn', href: route(y + 1, showAll), 'aria-label': `${y + 1}학년도` }, `${y + 1} →`),
-        h('a', { class: 'btn', href: route(y, !showAll) }, showAll ? '내 업무만' : '모든 업무'),
-        h('button', { type: 'button', class: 'btn', onclick: () => window.print() }, '출력'))));
+    append(box, h('div', { class: 'tl-hd' },
+      h('div', { class: 'tl-yr' },
+        h('a', { class: 'icon-btn noprint', href: route(y - 1, showAll), 'aria-label': `${y - 1}학년도` }, WT.icon('left', 18)),
+        h('h1', {}, `${y}학년도`),
+        h('a', { class: 'icon-btn noprint', href: route(y + 1, showAll), 'aria-label': `${y + 1}학년도` }, WT.icon('right', 18))),
+      h('div', { class: 'seg noprint', role: 'group', 'aria-label': '보는 범위' },
+        seg('1년', range === 'year', () => setRange('year')),
+        seg(inTerm2 ? '2학기' : '1학기', range === 'term', () => setRange('term')),
+        seg('두 달', range === 'two', () => setRange('two'))),
+      h('button', { type: 'button', class: 'btn noprint', onclick: () => { lsSet(LS_RANGE, 'two'); if (y === thisYear()) render(); else location.hash = route(thisYear(), showAll); } }, '오늘'),
+      h('span', { class: 'sp' }),
+      h('div', { class: 'seg noprint', role: 'group', 'aria-label': '보기' },
+        h('a', { href: route(y, false), 'aria-current': showAll ? null : 'true', class: showAll ? '' : 'on' }, '내 업무'),
+        h('a', { href: route(y, true), 'aria-current': showAll ? 'true' : null, class: showAll ? 'on' : '' }, '모든 업무')),
+      h('button', { type: 'button', class: 'icon-btn noprint', 'aria-label': '출력', onclick: () => window.print() }, WT.icon('print', 18)),
+      h('button', { type: 'button', class: 'btn btn-p noprint', onclick: () => taskDialog(null) }, WT.icon('plus', 15), '업무 추가')));
     if (!ids.length) {
       append(box, h('div', { class: 'first' }, h('p', {}, '맡은 업무를 고르면 여기에 한 해가 그려집니다.'), h('a', { class: 'btn btn-p btn-big', href: '#/all' }, '맡은 업무 고르기')));
       return;
     }
 
-    /** A record's span as dates; an unfinished one runs to today (if today is in that year) or to its last date. */
-    function spanOf(r, shift) {
-      const days = r.steps.flatMap((s) => [s.start, s.end]).filter(Boolean).sort();
-      if (!days.length) return null;
-      let a = WT.parseYmd(days[0]);
-      let b = WT.parseYmd(days[days.length - 1]);
-      if (!r.done && WT.schoolYearOf(today()) === r.year && today() > b) b = today();
-      if (shift) { a = shiftYear(a, shift); b = shiftYear(b, shift); }
-      return { a, b: new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1) };
+    const rows = ids.map((id) => tlRow(id, y)).map((r) => ({ ...r, a0: new Date(Math.min(...r.segs.map((s) => +s.a))), b0: new Date(Math.max(...r.segs.map((s) => +s.b))) }));
+    rows.sort((p, q) => p.a0 - q.a0);
+    const closed = new Set(lsGet(LS_CLOSED, []));
+    const split = range === 'two';
+
+    // Axis: term bands, month or week ticks, today.
+    const axis = h('div', { class: 'tl-axis' });
+    for (const [name, a, b] of [['1학기', yearStart, term2], ['2학기', term2, yearEnd]]) {
+      if (vis(a, b)) append(axis, h('span', { class: 'tl-term', style: `left:calc(${pct(C(pos(a)))} + 1px);width:calc(${pct(C(pos(b)) - C(pos(a)))} - 2px)` }, name));
     }
-
-    const rows = ids.map((id) => {
-      const t = state.byId.get(id);
-      const cur = recordOf(id, y);
-      const past = pastRecord(id, y);
-      const bars = [];
-      if (past) {
-        const sp = spanOf({ ...past, done: true }, y - past.year);
-        if (sp) bars.push({ lane: 'past', ...sp, label: `${past.year}학년도 ${span(WT.ymd(shiftYear(sp.a, past.year - y)), WT.ymd(shiftYear(new Date(sp.b - DAY), past.year - y)))}` });
-      }
-      if (cur) {
-        const sp = spanOf(cur, 0);
-        if (sp) bars.push({ lane: cur.done ? 'cur' : 'cur going', ...sp, label: `${y}학년도 ${span(WT.ymd(sp.a), WT.ymd(new Date(sp.b - DAY)))}${cur.done ? '' : ' · 진행 중'}` });
-      }
-      if (!bars.length) {
-        const ms = WT.monthsOf(t.startMonth, t.endMonth);
-        const yy = (m) => (m >= 3 ? y : y + 1);
-        const a = new Date(yy(ms[0]), ms[0] - 1, 1);
-        const last = ms[ms.length - 1];
-        bars.push({ lane: 'plan', a, b: new Date(yy(last), last, 1), label: `기록 없음 · 보통 ${WT.periodText(t)}` });
-      }
-      const order = Math.min(...bars.map((b) => +b.a));
-      return { id, t, bars, order };
-    }).sort((p, q) => p.order - q.order);
-
-    const months = WT.SCHOOL_MONTHS.map((m) => {
-      const d = new Date(m >= 3 ? y : y + 1, m - 1, 1);
-      return h('span', { class: 'tl-m', style: `left:${pct(pos(d))}` }, `${m}월`);
+    const shades = [];
+    WT.SCHOOL_MONTHS.forEach((m, i) => {
+      const a = yd(m, 1);
+      const b = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+      if (!vis(a, b)) return;
+      if (i % 2) shades.push(h('span', { class: 'tl-shade', style: `left:${pct(C(pos(a)))};width:${pct(C(pos(b)) - C(pos(a)))}` }));
+      if (!split && pos(a) >= 0 && pos(a) < 0.99) append(axis, h('span', { class: 'tl-tick', style: `left:${pct(pos(a))}` }, `${m}월`));
     });
-    const grid = WT.SCHOOL_MONTHS.map((m) => h('span', { class: 'tl-grid', style: `left:${pct(pos(new Date(m >= 3 ? y : y + 1, m - 1, 1)))}` }));
-    const t0 = today();
-    const todayLine = t0 >= yearStart && t0 < yearEnd ? h('span', { class: 'tl-today', style: `left:${pct(pos(t0))}`, title: `오늘 ${md(todayYmd())}` }) : null;
-
-    const table = h('div', { class: 'tl', role: 'list', 'aria-label': `${y}학년도 업무` },
-      h('div', { class: 'tl-row tl-head', 'aria-hidden': 'true' }, h('span'), h('div', { class: 'tl-track' }, months)));
-    for (const r of rows) {
-      append(table, h('a', { class: 'tl-row', href: `#/task/${r.id}`, role: 'listitem', 'aria-label': `${r.t.name}: ${r.bars.map((b) => b.label).join(', ')}` },
-        h('span', { class: 'tl-name' }, dot(r.t.category), r.t.name),
-        h('div', { class: `tl-track ${catClass(r.t.category)}` }, grid.map((g) => g.cloneNode()), todayLine && todayLine.cloneNode(),
-          r.bars.map((b) => h('span', { class: `tl-bar ${b.lane}`, style: `left:${pct(pos(b.a))};width:${pct(Math.max(0.004, pos(b.b) - pos(b.a)))}`, title: b.label })))));
+    if (split) {
+      let d = addDays(S, (8 - S.getDay()) % 7); // Mondays
+      for (; d < E; d = addDays(d, 7)) {
+        if (pos(d) > 0.97) continue;
+        const first = d.getDate() <= 7;
+        append(axis, h('span', { class: `tl-tick${first ? ' strong' : ''}`, style: `left:${pct(pos(d))}` }, first ? `${d.getMonth() + 1}월 ${d.getDate()}일` : String(d.getDate())));
+      }
     }
-    const tlBox = h('div', { class: 'tl-box' }, table);
-    // On a narrow screen the chart scrolls sideways: start with today in view.
-    if (todayLine) requestAnimationFrame(() => { if (tlBox.scrollWidth > tlBox.clientWidth) tlBox.scrollLeft = Math.max(0, table.scrollWidth * pos(t0) - tlBox.clientWidth / 2); });
-    append(box, tlBox,
+    const tx = todayIn && t0 >= S && t0 < E ? pct(pos(t0) + 0.5 / dayDiff(S, E)) : null;
+    if (tx) append(axis, h('span', { class: 'tl-pill', style: `left:${tx}` }, `오늘 ${mdOf(t0)}`));
+
+    const bg = h('div', { class: 'tl-bg', 'aria-hidden': 'true' }, shades, tx && h('span', { class: 'tl-today', style: `left:${tx}` }));
+    const chart = h('div', { class: split ? 'tl split' : 'tl' }, bg, h('div', { class: 'tl-row tl-head' }, h('span'), axis));
+
+    function bar(r) {
+      const parts = [];
+      if (r.past && vis(r.past.a, r.past.b)) {
+        const a = C(pos(r.past.a)); const b = C(pos(r.past.b));
+        parts.push(h('span', { class: 'tl-past', title: `${r.past.year}학년도 ${span(r.past.start, r.past.end)}`, style: `left:${pct(a)};width:${pct(b - a)}` }));
+      }
+      const steps = r.segs.filter((s) => s.kind !== 'hatch');
+      r.segs.forEach((s) => {
+        if (!vis(s.a, s.b)) return;
+        const a = C(pos(s.a)); const b = C(pos(s.b));
+        const k = steps.indexOf(s);
+        const style = [`left:${pct(a)}`, `width:calc(${pct(b - a)}${split || s.kind === 'hatch' ? ' - 2px' : ''})`];
+        if (s.kind === 'going') style.push(`--sp:${(s.split * 100).toFixed(1)}%`);
+        const cls = ['tl-seg', s.kind];
+        if (!split && s.kind !== 'hatch') {
+          if (k === 0) cls.push('s-first');
+          if (k === steps.length - 1) cls.push('s-last');
+        }
+        parts.push(h('span', { class: cls.join(' '), title: s.title, style: style.join(';') }, split && s.name ? s.name : ''));
+      });
+      if (vis(r.a0, r.b0)) {
+        const right = C(pos(r.b0)) > 0.84;
+        parts.push(h('span', { class: `tl-lab${r.strong ? ' strong' : ''}`, style: right ? `right:calc(${pct(1 - C(pos(r.a0)))} + 8px)` : `left:calc(${pct(C(pos(r.b0)))} + 6px)` }, r.label));
+      }
+      return parts;
+    }
+
+    const cards = h('div', { class: 'tl-cards' });
+    for (const c of CATS) {
+      const items = rows.filter((r) => r.t.category === c.name);
+      if (!items.length) continue;
+      const open = !closed.has(c.name);
+      const mini = open ? [] : items.filter((r) => vis(r.a0, r.b0)).map((r) => {
+        const a = C(pos(r.a0)); const b = C(pos(r.b0));
+        return h('span', { class: `tl-mini${r.steps ? '' : ' none'}`, style: `left:${pct(a)};width:calc(${pct(b - a)} - 2px)` });
+      });
+      append(chart, h('div', { class: 'tl-row tl-grp' },
+        h('button', { type: 'button', class: 'tl-grp-btn', 'aria-expanded': String(open), onclick: () => {
+          if (open) closed.add(c.name); else closed.delete(c.name);
+          lsSet(LS_CLOSED, [...closed]); render();
+        } }, WT.icon('right', 14), dot(c.name), c.name, h('span', { class: 'tl-count' }, `${items.length}개`)),
+        h('div', { class: 'tl-track' }, mini)));
+      if (open) {
+        for (const r of items) {
+          append(chart, h('a', { class: 'tl-row tl-task', href: `#/task/${r.id}`, 'aria-label': `${r.t.name}: ${r.label}` },
+            h('span', { class: `tl-name${r.strong ? ' strong' : r.steps ? '' : ' quiet'}` }, r.t.name),
+            h('div', { class: 'tl-track' }, bar(r))));
+        }
+        append(chart, h('div', { class: 'tl-row tl-addrow noprint' },
+          h('button', { type: 'button', class: 'tl-add', onclick: () => taskDialog(null, { category: c.name }) }, `+ ${c.name} 업무 추가`), h('span')));
+      }
+    }
+
+    // Phone: one card list by the month each task starts; months before this one fold away.
+    const nowKey = todayIn ? t0.getFullYear() * 12 + t0.getMonth() : -1;
+    const byMonth = new Map();
+    for (const r of rows) {
+      // A task under way (or expected around now) belongs to this month, the rest to the month they start.
+      const now = todayIn && (r.strong || (r.a0 <= t0 && r.b0 > t0));
+      const key = now ? nowKey : r.a0.getFullYear() * 12 + r.a0.getMonth();
+      if (!byMonth.has(key)) byMonth.set(key, []);
+      byMonth.get(key).push(r);
+    }
+    const monthCard = (key, list) => h('section', { class: 'tl-month' },
+      h('h2', {}, `${(key % 12) + 1}월`, key === nowKey && h('span', { class: 'tl-now' }, '지금')),
+      list.map((r) => h('a', { class: `tl-card ${catClass(r.t.category)}`, href: `#/task/${r.id}` },
+        h('span', { class: 'tl-card-hd' }, dot(r.t.category), h('b', {}, r.t.name), h('span', { class: 'tl-card-side' }, r.side)),
+        h('span', { class: 'tl-card-bar', 'aria-hidden': 'true' }, r.steps
+          ? r.steps.map((v) => h('span', { class: v === 2 ? 'done' : v === 1 ? 'going' : '' }))
+          : h('span', { class: 'none' })),
+        r.sub && h('span', { class: 'tl-card-sub' }, r.sub))));
+    const keys = [...byMonth.keys()].sort((p, q) => p - q);
+    const before = keys.filter((k) => k < nowKey);
+    if (before.length) {
+      const n = before.reduce((s, k) => s + byMonth.get(k).length, 0);
+      append(cards, h('details', { class: 'tl-before' },
+        h('summary', {}, `${(before[0] % 12) + 1}월 – ${(before[before.length - 1] % 12) + 1}월 · 업무 ${n}개`),
+        before.map((k) => monthCard(k, byMonth.get(k)))));
+    }
+    for (const k of keys.filter((k2) => k2 >= nowKey)) append(cards, monthCard(k, byMonth.get(k)));
+
+    const tlBox = h('div', { class: 'tl-box' }, chart);
+    append(box, tlBox, cards,
       h('ul', { class: 'tl-legend', 'aria-label': '막대 안내' },
-        h('li', {}, h('span', { class: 'tl-key past' }), `${y - 1}학년도 실제(같은 날짜로 옮겨 그림)`),
-        h('li', {}, h('span', { class: 'tl-key cur' }), `${y}학년도 기록`),
-        h('li', {}, h('span', { class: 'tl-key plan' }), '기록 없음: 업무 목록의 보통 기간'),
-        todayLine && h('li', {}, h('span', { class: 'tl-key today' }), '오늘')));
+        h('li', {}, h('span', { class: 'tl-key done' }), '끝낸 단계'),
+        h('li', {}, h('span', { class: 'tl-key left' }), '남은 단계(지난 기록 기준 예상)'),
+        h('li', {}, h('span', { class: 'tl-key hatch' }), '아직 시작 안 함'),
+        h('li', {}, h('span', { class: 'tl-key past' }), '지난 기록(같은 날짜로 옮김)'),
+        h('li', { class: 'tl-legend-hint' }, '막대를 누르면 업무 페이지로 갑니다')));
+    // Step names in the two-month view: hide the ones that do not fit.
+    if (split) requestAnimationFrame(() => { for (const el of chart.querySelectorAll('.tl-seg')) if (el.scrollWidth > el.clientWidth + 1) el.textContent = ''; });
   }
 
   /* ---------- 전체 업무 ---------- */
@@ -710,7 +903,7 @@
     function drawFoot() {
       clear(foot);
       const n = mine().length;
-      append(foot, h('span', { class: 'muted' }, `내 업무 ${n}개`), n ? h('a', { class: 'btn btn-p', href: '#/home' }, '내 업무 보기') : null);
+      append(foot, h('span', { class: 'muted' }, `내 업무 ${n}개`), n ? h('a', { class: 'btn', href: '#/home' }, '내 업무 보기') : null);
     }
     function draw() {
       clear(list);
@@ -727,7 +920,7 @@
             const paint = () => {
               const on = isMine(t.id);
               btn.textContent = on ? '내 업무 ✓' : '내 업무에 넣기';
-              btn.classList.toggle('btn-p', on);
+              btn.classList.toggle('on', on);
               btn.setAttribute('aria-pressed', String(on));
               btn.setAttribute('aria-label', `${t.name} ${on ? '내 업무에서 빼기' : '내 업무에 넣기'}`);
             };
@@ -750,7 +943,7 @@
     append(view, h('section', { class: 'wrap narrow' },
       h('div', { class: 'page-hd' },
         h('h1', { class: 'page-h' }, first ? '맡은 업무 고르기' : '전체 업무'),
-        h('button', { type: 'button', class: 'btn btn-p', onclick: () => taskDialog(null, { name: q.value.trim() }) }, '+ 업무 추가')),
+        h('button', { type: 'button', class: 'btn btn-p', onclick: () => taskDialog(null, { name: q.value.trim() }) }, WT.icon('plus', 15), '업무 추가')),
       h('p', { class: 'page-sub' }, first
         ? '올해 맡은 업무 옆의 ‘내 업무에 넣기’를 누르세요. 이 브라우저에 기억됩니다.'
         : '이름을 누르면 해마다의 기록을 봅니다. 맡은 업무는 오른쪽 버튼으로 넣고 뺍니다.'),
@@ -781,12 +974,12 @@
    * Add a task (task = null) or edit one. A new task starts small: a name and a category, Enter adds it.
    * "단계 · 시기 · 설명 더 적기" opens the rest; steps can be copied from another task.
    */
-  function taskDialog(task, { name: nameHint = '' } = {}) {
+  function taskDialog(task, { name: nameHint = '', category = '' } = {}) {
     const edit = !!task;
     const m = today().getMonth() + 1;
     const draft = edit
       ? { ...task, steps: task.steps.map((x) => ({ ...x })) }
-      : { name: nameHint, category: CATS[0].name, startMonth: m, endMonth: m, notes: '', steps: [] };
+      : { name: nameHint, category: CATS.some((c) => c.name === category) ? category : CATS[0].name, startMonth: m, endMonth: m, notes: '', steps: [] };
     let more = edit;
     let undoSteps = null;      // steps before the last copy, for 되돌리기
     let copiedFrom = '';
