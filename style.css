@@ -16,7 +16,8 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 
 .page { max-width: 1200px; margin: 24px auto 40px; background: var(--paper); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05); min-height: calc(100vh - 64px); display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; gap: 20px; padding: 16px 32px; border-bottom: 1px solid var(--ln); font-size: 14px; color: #666; flex-wrap: wrap; }
-.brand { font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.brand img { display: block; flex: none; }
 .mine { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .mine a { text-decoration: none; color: #666; }
 .mine a:hover, .mine a.on { color: var(--ink); }
