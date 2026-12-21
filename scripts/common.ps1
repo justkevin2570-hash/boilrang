@@ -178,8 +178,9 @@ function Write-DesktopShortcuts {
   $desk = [Environment]::GetFolderPath("CommonDesktopDirectory")
   if (-not $desk) { $desk = [Environment]::GetFolderPath("Desktop") }
   # .url 은 ANSI(한국어 Windows 면 CP949)로 읽는다
-  Set-Content -Path (Join-Path $desk $ShortcutOpen) -Value @("[InternetShortcut]", "URL=$Url/") -Encoding Default
-  Set-Content -Path (Join-Path $desk $ShortcutAdmin) -Value @("[InternetShortcut]", "URL=$Url/admin") -Encoding Default
+  $icon = Join-Path $Root "favicon.ico"
+  Set-Content -Path (Join-Path $desk $ShortcutOpen) -Value @("[InternetShortcut]", "URL=$Url/", "IconFile=$icon", "IconIndex=0") -Encoding Default
+  Set-Content -Path (Join-Path $desk $ShortcutAdmin) -Value @("[InternetShortcut]", "URL=$Url/admin", "IconFile=$icon", "IconIndex=0") -Encoding Default
   # WScript.Shell 은 한글 파일 이름을 ??? 로 바꿔 저장하지 못할 때가 있어, 영문 이름으로 저장한 뒤 이름을 바꾼다
   $tmp = Join-Path $desk "boilrang-update-$PID.lnk"
   try {

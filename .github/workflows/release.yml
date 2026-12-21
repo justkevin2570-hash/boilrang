@@ -85,6 +85,7 @@ jobs:
           $urls = @(Get-ChildItem C:\Users\Public\Desktop -Filter *.url)
           Write-Host "shortcuts: $($lnks.Name) $($urls.Name)"
           if ($lnks.Count -lt 1 -or $urls.Count -lt 2) { throw "desktop shortcuts missing" }
+          foreach ($u in $urls) { $line = Get-Content $u.FullName | Where-Object { $_ -like "IconFile=*" }; if (-not $line -or -not (Test-Path ($line -replace '^IconFile=', ''))) { throw "shortcut icon missing: $($u.Name)" } }
           $fw = Get-NetFirewallRule -DisplayName "boilrang http" | Get-NetFirewallAddressFilter
           Write-Host "firewall: $($fw.RemoteAddress)"
           if ("$($fw.RemoteAddress)" -ne "LocalSubnet") { throw "firewall should allow the local subnet only" }

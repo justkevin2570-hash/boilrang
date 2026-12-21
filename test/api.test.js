@@ -266,6 +266,14 @@ test('static files: pages served, server/, data and .json blocked, no path escap
   const f = await fetch(base + '/fonts/PretendardVariable.woff2');
   assert.equal(f.status, 200);
   assert.equal(f.headers.get('content-type'), 'font/woff2');
+  for (const [p, type] of [['/favicon.svg', 'image/svg+xml'], ['/icon.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon'],
+    ['/apple-touch-icon.png', 'image/png'], ['/icon-192.png', 'image/png'], ['/icon-512.png', 'image/png'], ['/manifest.webmanifest', 'application/manifest+json']]) {
+    const r = await fetch(base + p);
+    assert.equal(r.status, 200, p);
+    assert.equal(r.headers.get('content-type'), type, p);
+  }
+  const manifest = await (await fetch(base + '/manifest.webmanifest')).json();
+  for (const icon of manifest.icons) assert.equal((await fetch(base + '/' + icon.src)).status, 200, icon.src);
   assert.equal((await call('GET', '/api/nope')).status, 404);
   assert.equal((await call('DELETE', '/api/tasks')).status, 405);
 });

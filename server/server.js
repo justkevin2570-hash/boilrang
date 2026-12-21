@@ -28,7 +28,7 @@ const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
 const LOGIN_MAX_FAILS = 5;
 const LOGIN_LOCK_MS = 60 * 1000;
 
-const ROOT_EXT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png' };
+const ROOT_EXT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 // Files teachers may attach to a record. Served only as downloads (never shown inline).
 const FILE_EXT = {
   '.pdf': 'application/pdf', '.hwp': 'application/x-hwp', '.hwpx': 'application/haansofthwpx',

@@ -84,6 +84,7 @@ GitHub에서 새 버전을 받아 확인값을 검사하고, 이 PC의 자료로
 node server/server.js        # http://localhost:8080 (자료: ./data)
 node --test test/api.test.js test/ui.test.js   # 화면 시험은 Playwright 필요
 node test/screens.js                            # README 스크린샷(docs/screens) 다시 찍기
+node test/icons.js                              # favicon.svg · icon.svg 를 고친 뒤 PNG · ICO 아이콘 다시 만들기
 ```
 
 `main`에 올리면 GitHub Actions가 서버 시험과 Windows 실제 설치 → 업데이트 → 제거 시험을 거친 뒤
