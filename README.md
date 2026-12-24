@@ -82,13 +82,17 @@ GitHub에서 새 버전을 받아 확인값을 검사하고, 이 PC의 자료로
 
 ```
 node server/server.js        # http://localhost:8080 (자료: ./data)
-node --test test/api.test.js test/ui.test.js   # 화면 시험은 Playwright 필요
+node --test test/*.test.js                      # 화면 시험은 Playwright 필요
 node test/screens.js                            # README 스크린샷(docs/screens) 다시 찍기
+node tools/html.js                              # 서버 없이 두 번 눌러 여는 시험용 HTML 한 개(out/boilrang.html)
 node test/icons.js                              # favicon.svg · icon.svg 를 고친 뒤 PNG · ICO 아이콘 다시 만들기
 ```
 
 `main`에 올리면 GitHub Actions가 서버 시험과 Windows 실제 설치 → 업데이트 → 제거 시험을 거친 뒤
-Releases의 `download`에 `boilrang.zip` · `version.json`을 올립니다(`.github/workflows/release.yml`).
+Releases의 `download`에 `boilrang.zip` · `version.json` · `boilrang.html`을 올립니다(`.github/workflows/release.yml`).
+
+시험용 HTML([boilrang.html](https://github.com/justkevin2570-hash/boilrang/releases/latest/download/boilrang.html))은 화면을 보며 고칠 곳을 찾을 때 씁니다.
+예시 자료가 들어 있고, 적은 내용은 그 브라우저에만 남습니다. 여러 사람이 함께 쓰는 실제 운영은 서버 PC에 설치해서 합니다.
 
 라이선스: [MIT](LICENSE). 다른 학교도 자유롭게 쓰고 고칠 수 있습니다.
 

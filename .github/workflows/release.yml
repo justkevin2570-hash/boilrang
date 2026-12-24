@@ -40,7 +40,7 @@ jobs:
         run: |
           npm i --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
-      - run: node --test --test-timeout=120000 test/ui.test.js
+      - run: node --test --test-timeout=120000 test/ui.test.js test/html.test.js
 
   windows:
     name: Windows 설치 · 업데이트 · 제거 시험
@@ -159,11 +159,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: 패키지 만들기
-        run: .github/package.sh
+        run: |
+          .github/package.sh
+          node tools/html.js
       - name: Releases 의 '내려받기' 에 올리기(지난 것은 바꿔 끼움)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          note="학교 서버 PC 에 설치할 보일랑입니다. boilrang.zip 을 받아 아무 곳에나 풀고 설치.cmd 를 더블클릭하세요. 설치한 PC 는 바탕화면 '보일랑 업데이트'로 새 버전을 받습니다. (만든 때: $(date -u +'%Y-%m-%d %H:%M') UTC, 커밋 ${GITHUB_SHA::7})"
+          note="학교 서버 PC 에 설치할 보일랑입니다. boilrang.zip 을 받아 아무 곳에나 풀고 설치.cmd 를 더블클릭하세요. 설치한 PC 는 바탕화면 '보일랑 업데이트'로 새 버전을 받습니다. boilrang.html 은 서버 없이 두 번 눌러 보는 시험용입니다. (만든 때: $(date -u +'%Y-%m-%d %H:%M') UTC, 커밋 ${GITHUB_SHA::7})"
           gh release delete download --cleanup-tag --yes || true
           gh release create download out/* --target "$GITHUB_SHA" --title "보일랑 내려받기" --notes "$note" --latest

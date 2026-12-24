@@ -7,7 +7,7 @@ commit="$(git rev-parse HEAD)"
 version="$(TZ=Asia/Seoul git log -1 --date=format-local:%Y.%m.%d --format=%cd)-${commit:0:7}${1:-}"
 rm -rf out pkg && mkdir -p out pkg
 git archive HEAD | tar -x -C pkg
-rm -rf pkg/docs pkg/test pkg/.github pkg/.gitattributes
+rm -rf pkg/docs pkg/test pkg/tools pkg/.github pkg/.gitattributes
 printf '{ "version": "%s", "commit": "%s" }\n' "$version" "$commit" > pkg/version.json
 if command -v zip >/dev/null 2>&1; then
   (cd pkg && zip -qr -X ../out/boilrang.zip .)
