@@ -504,3 +504,24 @@ test('school settings in the data folder win over the shipped config; version is
   assert.equal(typeof c.version, 'string');
   assert.equal((await fetch(`http://127.0.0.1:${app.server.address().port}/version.json`)).status, 404);
 });
+
+test('school events: added one or many at a time, the same one only once, edited, deleted; kept after a restart', async (t) => {
+  const { call, dataDir } = await start(t);
+  assert.deepEqual((await call('GET', '/api/events')).json.events, []);
+  const add = (events) => call('POST', '/api/events', { events, by: '김교사' });
+  let r = await add([{ name: '겨울방학식', start: '2026-12-31' }, { name: '2차고사', start: '2026-12-08', end: '2026-12-11' }]);
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.json.events.map((e) => [e.name, e.start, e.end]), [['겨울방학식', '2026-12-31', '2026-12-31'], ['2차고사', '2026-12-08', '2026-12-11']]);
+  assert.equal((await add([{ name: '2차고사', start: '2026-12-08', end: '2026-12-11' }])).json.added, 0);
+  for (const bad of [[], [{ name: '', start: '2026-12-01' }], [{ name: '가', start: '' }], [{ name: '가', start: '2026-02-30' }], [{ name: '가', start: '2026-12-02', end: '2026-12-01' }]]) {
+    assert.equal((await add(bad)).status, 400);
+  }
+  const [a, b] = r.json.events;
+  r = await call('PUT', `/api/events/${a.id}`, { event: { name: '방학식', start: '2026-12-30', end: '2026-12-30' } });
+  assert.equal(r.json.events[0].name, '방학식');
+  assert.equal((await call('DELETE', `/api/events/${b.id}?by=${encodeURIComponent('김교사')}`)).json.events.length, 1);
+  assert.equal((await call('DELETE', `/api/events/${b.id}`)).status, 404);
+  assert.equal((await call('PATCH', '/api/events')).status, 405);
+  const again = await start(t, { dataDir });
+  assert.deepEqual((await again.call('GET', '/api/events')).json.events.map((e) => e.name), ['방학식']);
+});

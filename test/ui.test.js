@@ -72,7 +72,7 @@ ui('처음 온 선생님: 맡은 업무를 고르면 내 업무에 나뉘어 보
   const group = (title) => page.locator('.group', { has: page.getByRole('heading', { name: new RegExp(`^${title}`) }) });
   await group('지금 할 일').getByText('2학기 기말고사').waitFor();
   assert.match(await group('지금 할 일').innerText(), /다음 단계\s*인쇄·보안 관리/);
-  assert.match(await group('곧 다가올 일').innerText(), /학년말 성적 처리[\s\S]*3일 뒤/);
+  assert.match(await group('곧 다가올 일').innerText(), /학년말 성적 처리[\s\S]*2일 뒤/);
   assert.match(await group('나중에 할 일').innerText(), /학교 축제/);
   assert.deepEqual(errors, []);
 });
@@ -193,6 +193,8 @@ ui('타임라인: 분류별로 끝낸 단계 · 남은 단계 · 작년 선 · �
   await page.goto(s.url('#/home'));
   await page.evaluate((ids) => localStorage.setItem('wt.mine.v1', JSON.stringify(ids)), [s.idOf('2학기 기말고사'), s.idOf('학년말 성적 처리'), s.idOf('학교 축제')]);
   await page.getByRole('link', { name: '타임라인', exact: true }).click();
+  await page.getByRole('heading', { name: '12월', exact: true }).waitFor(); // the month calendar comes first
+  await page.getByRole('button', { name: '1년', exact: true }).click();
   await page.getByRole('heading', { name: '2026학년도', exact: true }).waitFor();
   const row = (name) => page.locator('a.tl-task', { hasText: name });
   const exam = row('2학기 기말고사');
@@ -202,7 +204,7 @@ ui('타임라인: 분류별로 끝낸 단계 · 남은 단계 · 작년 선 · �
   assert.equal(await exam.locator('.tl-seg.left').count(), 2);
   assert.equal(await exam.getAttribute('aria-label'), '2학기 기말고사: 2 / 5 단계');
   assert.equal(await row('학년말 성적 처리').locator('.tl-seg.hatch').count(), 1);
-  assert.equal(await row('학년말 성적 처리').getAttribute('aria-label'), '학년말 성적 처리: 3일 뒤 시작 예상');
+  assert.equal(await row('학년말 성적 처리').getAttribute('aria-label'), '학년말 성적 처리: 2일 뒤 시작 예상');
   assert.match(await row('학교 축제').getAttribute('aria-label'), /보통 /);
   assert.equal(await page.locator('.tl-today').count(), 1);
   assert.equal(await page.locator('.tl-pill').innerText(), '오늘 12.19');
@@ -229,6 +231,85 @@ ui('타임라인: 분류별로 끝낸 단계 · 남은 단계 · 작년 선 · �
   assert.deepEqual(errors, []);
 });
 
+ui('달력: 내 업무의 단계가 날짜 칸에 놓이고, 끝냄을 누르면 저장된다', async (t) => {
+  const s = await start(t);
+  await seedExam(s);
+  const { page, errors } = await browserPage(t);
+  await page.goto(s.url('#/month'));
+  await page.getByRole('link', { name: '맡은 업무 고르기', exact: true }).waitFor();
+  await page.evaluate((ids) => localStorage.setItem('wt.mine.v1', JSON.stringify(ids)), [s.idOf('2학기 기말고사'), s.idOf('학년말 성적 처리'), s.idOf('학교 축제')]);
+  await page.reload();
+  const bar = (name) => page.locator('.cal-bar', { hasText: name });
+  await bar('인쇄·보안 관리').first().waitFor();
+  assert.equal(await page.locator('.cal-day.today .cal-num').innerText(), '19');
+  assert.equal(await page.locator('.cal-ho', { hasText: '성탄절' }).count(), 1);
+  assert.match(await bar('문항 출제·검토').first().getAttribute('class'), /done/);
+  // Last year's Monday 12.22 becomes this year's Monday 12.21.
+  assert.equal(await bar('성적 입력 확인').getAttribute('aria-label'), '학년말 성적 처리 성적 입력 확인, 12.21 – 12.23, 작년 기록으로 짐작');
+  await page.getByText('이 달에 없는 내 업무 1개').waitFor();
+  // The step under way is in the side card.
+  const card = page.getByRole('region', { name: '고른 단계', exact: true });
+  await card.getByRole('heading', { name: '인쇄·보안 관리', exact: true }).waitFor();
+  await card.getByRole('button', { name: '끝냄', exact: true }).click();
+  await card.getByRole('button', { name: '끝냄 취소', exact: true }).waitFor();
+  let r = await s.record('2학기 기말고사', 2026);
+  assert.deepEqual([r.steps[2].done, r.steps[2].end, r.steps[3].start], [true, TODAY, TODAY]);
+  await card.getByRole('button', { name: '끝냄 취소', exact: true }).click();
+  await card.getByRole('button', { name: '끝냄', exact: true }).waitFor();
+  r = await s.record('2학기 기말고사', 2026);
+  assert.equal(r.steps[2].done, false);
+  // A task leaves the calendar and comes back.
+  const pick = page.getByRole('button', { name: '학년말 성적 처리', exact: true });
+  await pick.click();
+  assert.equal(await bar('성적 입력 확인').count(), 0);
+  await pick.click();
+  await bar('성적 입력 확인').click();
+  await card.getByRole('button', { name: '올해 기록 시작', exact: true }).click();
+  await card.getByRole('button', { name: '끝냄', exact: true }).waitFor();
+  assert.equal((await s.record('학년말 성적 처리', 2026)).steps[0].start, TODAY);
+  await page.getByRole('link', { name: '다음 달', exact: true }).click();
+  await page.getByRole('heading', { name: '1월', exact: true }).waitFor();
+  await page.getByRole('link', { name: '이번 달로', exact: true }).click();
+  await page.getByRole('heading', { name: '12월', exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+ui('학교 일정: 하나씩 넣고 고치고 지우며, 시트에서 복사한 한 달을 한꺼번에 넣는다', async (t) => {
+  const s = await start(t);
+  const { page, errors } = await browserPage(t);
+  await page.goto(s.url('#/month'));
+  const open = () => page.getByRole('button', { name: '학교 일정 넣기', exact: true }).click();
+  await open();
+  let dlg = page.getByRole('dialog', { name: '학교 일정 넣기', exact: true });
+  await dlg.getByLabel('일정 이름', { exact: true }).fill('겨울방학식');
+  await dlg.getByRole('button', { name: '넣기', exact: true }).click();
+  const bar = (name) => page.locator('.cal-bar.school', { hasText: name });
+  await bar('겨울방학식').click();
+  dlg = page.getByRole('dialog', { name: '학교 일정 고치기', exact: true });
+  await dlg.getByLabel('시작', { exact: true }).fill('2026-12-31');
+  await dlg.getByLabel('끝', { exact: true }).fill('2026-12-31');
+  await dlg.getByRole('button', { name: '저장', exact: true }).click();
+  await page.waitForFunction(() => /12\.31/.test(document.querySelector('.cal-bar.school').getAttribute('aria-label')));
+  // A month as the sheet gives it: side columns, a quoted cell with a line break, the same words on neighbouring days.
+  const sheet = [
+    '12월\t\t월\t화\t수\t목\t금\t토\t일', '\t\t30\t1\t2\t3\t4\t5\t6', '공지\t\t\t\t학부모 상담\t\t', '\t\t7\t8\t9\t10\t11\t12\t13',
+    '\t\t\t2차고사\t2차고사\t2차고사\t', '\t\t21\t22\t23\t24\t25\t26\t27', '\t\t\t\t"학교\n축제"\t"학교\n축제"\t성탄절'].join('\n');
+  await open();
+  await page.getByRole('button', { name: /한꺼번에 넣기/ }).click();
+  dlg = page.getByRole('dialog', { name: '일정표 붙여 넣기', exact: true });
+  await dlg.getByLabel('붙여 넣는 칸', { exact: true }).fill(sheet);
+  assert.deepEqual((await dlg.locator('.cal-paste li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()), ['12.2 학부모 상담', '12.8 – 12.10 2차고사', '12.23 – 12.24 학교 축제']);
+  await dlg.getByRole('checkbox').first().uncheck();
+  await dlg.getByRole('button', { name: '2개 넣기', exact: true }).click();
+  await bar('2차고사').waitFor();
+  assert.deepEqual((await s.call('GET', '/api/events')).events.map((e) => [e.name, e.start, e.end]), [['겨울방학식', '2026-12-31', '2026-12-31'], ['2차고사', '2026-12-08', '2026-12-10'], ['학교 축제', '2026-12-23', '2026-12-24']]);
+  await bar('2차고사').click();
+  await page.getByRole('dialog', { name: '학교 일정 고치기', exact: true }).getByRole('button', { name: '지우기', exact: true }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: '지우기', exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.cal-bar.school').length === 2);
+  assert.deepEqual(errors, []);
+});
+
 ui('예전 주소는 새 화면으로 이어진다', async (t) => {
   const s = await start(t);
   const { page } = await browserPage(t);
@@ -251,12 +332,16 @@ ui('휴대폰 폭에서도 옆으로 넘치지 않는다', async (t) => {
   const dlgOver = await page.evaluate(() => { const d = document.querySelector('dialog'); return d.scrollWidth - d.clientWidth; });
   assert.ok(dlgOver <= 1, `업무 추가 창: ${dlgOver}px 넘침`);
   await page.keyboard.press('Escape');
-  for (const hash of ['#/home', '#/year', '#/all', `#/task/${s.idOf('2학기 기말고사')}`]) {
+  for (const hash of ['#/home', '#/month', '#/year/2026', '#/all', `#/task/${s.idOf('2학기 기말고사')}`]) {
     await page.goto(s.url(hash));
     await page.locator('#view > *').first().waitFor();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(over <= 1, `${hash}: ${over}px 넘침`);
-    if (hash === '#/year') {
+    if (hash === '#/month') {
+      assert.equal(await page.locator('.cal-board').isVisible(), false);
+      await page.locator('.cal-li', { hasText: '시험 시행' }).waitFor();
+    }
+    if (hash === '#/year/2026') {
       // The phone shows month cards: what is under way sits under this month.
       await page.locator('.tl-month', { hasText: '지금' }).locator('.tl-card', { hasText: '2학기 기말고사' }).waitFor();
       assert.equal(await page.locator('.tl-box').isVisible(), false);

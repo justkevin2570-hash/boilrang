@@ -20,6 +20,7 @@ const CATEGORIES = ['교무·학사', '생활지도', '안전·보건', '진로�
 const DEFAULT_CONFIG = { port: 8080, host: '0.0.0.0' };
 const SEED_BY = '기본 목록';
 const MAX_TASK_VERSIONS = 50;
+const MAX_EVENTS = 5000;
 const MAX_BODY = 256 * 1024;
 const MAX_UPLOAD = 20 * 1024 * 1024;
 const PBKDF2_ITERATIONS = 200000;
@@ -132,6 +133,17 @@ function dateStr(v, label) {
   return v;
 }
 
+/** Checks one school event (a line on the month calendar that everybody sees). */
+function validateEvent(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) throw bad('학교 일정이 비어 있습니다.');
+  const name = str(e.name, '일정 이름', 1, 100);
+  const start = dateStr(e.start, `'${name}'`);
+  if (!start) throw bad(`'${name}'의 날짜를 적어 주세요.`);
+  const end = dateStr(e.end, `'${name}' 끝`) || start;
+  if (end < start) throw bad(`'${name}'의 끝 날짜가 시작 날짜보다 앞입니다.`);
+  return { name, start, end };
+}
+
 /** Checks one year's record of a task (sent by a browser) and returns the editable fields. */
 function validateRecord(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) throw bad('기록 내용이 비어 있습니다.');
@@ -197,12 +209,13 @@ function createApp(opts = {}) {
       s.proposals = Array.isArray(s.proposals) ? [...s.proposals] : [];
       s.history = Array.isArray(s.history) ? [...s.history] : [];
       s.records = Array.isArray(s.records) ? [...s.records] : [];
+      s.events = Array.isArray(s.events) ? [...s.events] : [];
       s.deletedTasks = Array.isArray(s.deletedTasks) ? [...s.deletedTasks] : [];
       s.seedOffers = Array.isArray(s.seedOffers) ? [...s.seedOffers] : [];
       s.seed = s.seed && typeof s.seed === 'object' ? s.seed : { version: 0, seen: {} };
       s.seed.seen = s.seed.seen && typeof s.seed.seen === 'object' ? s.seed.seen : {};
     } else {
-      s = { version: 1, tasks: [], deletedTasks: [], proposals: [], seedOffers: [], history: [], records: [], seed: { version: seed.version || 1, seen: {} } };
+      s = { version: 1, tasks: [], deletedTasks: [], proposals: [], seedOffers: [], history: [], records: [], events: [], seed: { version: seed.version || 1, seen: {} } };
       for (const st of seed.tasks || []) {
         const t = validateTask(st);
         s.tasks.push({ id: newId('t'), ...t, seedKey: st.key });
@@ -495,6 +508,40 @@ function createApp(opts = {}) {
       return send(res, 200, { task: viewTask(t) });
     }
 
+    if (p === '/api/events' && m === 'GET') {
+      return send(res, 200, { events: store.events });
+    }
+    if (p === '/api/events' && m === 'POST') {
+      const b = await body(req);
+      if (!Array.isArray(b.events) || !b.events.length) throw bad('넣을 학교 일정이 없습니다.');
+      if (b.events.length > 300) throw bad('학교 일정은 한 번에 300개까지 넣을 수 있습니다.');
+      const list = b.events.map(validateEvent);
+      if (store.events.length + list.length > MAX_EVENTS) throw bad(`학교 일정은 모두 ${MAX_EVENTS}개까지 둘 수 있습니다. 지난 일정을 지워 주세요.`);
+      const by = byName(b.by);
+      const added = [];
+      for (const e of list) {
+        if (store.events.some((x) => x.name === e.name && x.start === e.start && x.end === e.end)) continue;
+        added.push({ id: newId('e'), ...e });
+        store.events.push(added[added.length - 1]);
+      }
+      if (added.length) {
+        log('addEvent', added.length > 1 ? `${added[0].name} 등 ${added.length}개` : `${added[0].name} · ${added[0].start}`, by);
+        save();
+      }
+      return send(res, 201, { added: added.length, events: store.events });
+    }
+    if ((mt = p.match(/^\/api\/events\/([\w-]+)$/)) && (m === 'PUT' || m === 'DELETE')) {
+      const b = m === 'PUT' ? await body(req) : null;
+      const e = store.events.find((x) => x.id === mt[1]);
+      if (!e) throw new HttpError(404, '학교 일정을 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
+      const by = byName(b ? b.by : url.searchParams.get('by') || '');
+      if (b) Object.assign(e, validateEvent(b.event));
+      else store.events = store.events.filter((x) => x !== e);
+      log(b ? 'editEvent' : 'deleteEvent', `${e.name} · ${e.start}`, by);
+      save();
+      return send(res, 200, { events: store.events });
+    }
+
     if (p === '/api/records' && m === 'GET') {
       const taskId = url.searchParams.get('taskId');
       const year = url.searchParams.get('year');
@@ -748,8 +795,8 @@ function createApp(opts = {}) {
       return send(res, 200, { ok: true });
     }
 
-    const known = ['/api/config', '/api/tasks', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/password', '/api/admin/proposals', '/api/admin/tasks', '/api/records'];
-    if (known.includes(p) || /^\/api\/(admin\/)?tasks\/[\w-]+(\/history|\/restore)?$/.test(p) || /^\/api\/admin\/(proposals\/[\w-]+\/decision|offers\/[\w-]+)$/.test(p) || /^\/api\/(admin\/)?records\/[\w-]+\/\d{4}(\/files(\/[\w-]+(\/restore)?)?|\/history|\/restore)?$/.test(p) || /^\/api\/files\/[\w-]+$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
+    const known = ['/api/config', '/api/tasks', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/password', '/api/admin/proposals', '/api/admin/tasks', '/api/records', '/api/events'];
+    if (known.includes(p) || /^\/api\/events\/[\w-]+$/.test(p) || /^\/api\/(admin\/)?tasks\/[\w-]+(\/history|\/restore)?$/.test(p) || /^\/api\/admin\/(proposals\/[\w-]+\/decision|offers\/[\w-]+)$/.test(p) || /^\/api\/(admin\/)?records\/[\w-]+\/\d{4}(\/files(\/[\w-]+(\/restore)?)?|\/history|\/restore)?$/.test(p) || /^\/api\/files\/[\w-]+$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
     throw new HttpError(404, '없는 주소입니다.');
   }
 

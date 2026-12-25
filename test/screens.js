@@ -1,6 +1,6 @@
 'use strict';
 // README 스크린샷을 다시 찍는다: node test/screens.js  → docs/screens/*.png
-// 예시 자료(2025 · 2026학년도 기록 몇 개)를 넣은 서버를 잠깐 켜고, 2026-12-20 인 것처럼 찍는다. (Playwright 필요)
+// 예시 자료(2025 · 2026학년도 기록 몇 개)를 넣은 서버를 잠깐 켜고, 2026-12-22 인 것처럼 찍는다. (Playwright 필요)
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const { createApp } = require('../server/server.js');
 const addSamples = require('../tools/samples.js');
 
-const TODAY = '2026-12-20';
+const TODAY = '2026-12-22';
 const OUT = path.join(__dirname, '..', 'docs', 'screens');
 
 (async () => {
@@ -22,7 +22,7 @@ const OUT = path.join(__dirname, '..', 'docs', 'screens');
   const shot = async (name, hash, { width = 1280, height = 860, before } = {}) => {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
     await page.goto(`${base}/?today=${TODAY}#/home`);
-    await page.evaluate((ids) => { localStorage.setItem('wt.mine.v1', JSON.stringify(ids)); localStorage.setItem('wt.tl.range', '"year"'); }, mine);
+    await page.evaluate((ids) => { localStorage.setItem('wt.mine.v1', JSON.stringify(ids)); }, mine);
     await page.goto(`${base}/?today=${TODAY}${hash}`);
     await page.reload();
     await page.locator('#view > *').first().waitFor();
@@ -36,13 +36,14 @@ const OUT = path.join(__dirname, '..', 'docs', 'screens');
   fs.mkdirSync(OUT, { recursive: true });
   await shot('1-home.png', '#/home');
   await shot('2-task.png', `#/task/${id('2학기 기말고사')}`, { height: 980 });
-  await shot('3-timeline.png', '#/year');
+  await shot('3-calendar.png', '#/month', { height: 900 });
+  await shot('6-year.png', '#/year/2026');
   await shot('4-add-task.png', '#/all', { before: async (page) => {
     await page.locator('.page-hd').getByRole('button', { name: '업무 추가', exact: true }).click();
     await page.getByLabel('업무 이름', { exact: true }).fill('2학기 기말 고사 준비');
     await page.getByRole('button', { name: '단계만 가져오기', exact: true }).waitFor();
   } });
-  await shot('5-phone.png', '#/year', { width: 390, height: 844 });
+  await shot('5-phone.png', '#/month', { width: 390, height: 844 });
   await browser.close();
   app.server.close();
   app.server.closeAllConnections();

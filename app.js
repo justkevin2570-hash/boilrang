@@ -5,6 +5,8 @@
  *   #/task/<taskId>[/<cmpYear>[/<editYear>]]
  *                                      one task on one page: the record being written (this year by default)
  *                                      step by step beside an older year's record (the newest older one by default)
+ *   #/month[/<YYYY-MM>]                month calendar: the steps of my tasks (this year's, or guessed from the older record)
+ *                                      and the school's events, the first view of the timeline
  *   #/year[/<year>[/all]]              timeline of a school year (March to February): my tasks, or every task
  *   #/all                              every task: open one, put it in or take it out of my tasks, add a new one
  * Old routes (#/pick, #/note, #/doing, #/home/<id>, #/ideas) lead to the new ones.
@@ -18,7 +20,7 @@
   const DAY = 24 * 60 * 60 * 1000;
   const WEEKDAY = '일월화수목금토';
 
-  const state = { cfg: null, tasks: [], byId: new Map(), records: [] };
+  const state = { cfg: null, tasks: [], byId: new Map(), records: [], events: [] };
   const view = document.getElementById('view');
 
   /* ---------- dates ---------- */
@@ -33,6 +35,11 @@
   const span = (a, b, f = md) => (a && b && a !== b ? `${f(a)} – ${f(b)}` : f(a || b));
   const daysBetween = (a, b) => Math.round((WT.parseYmd(b) - WT.parseYmd(a)) / DAY) + 1;
   const shiftYear = (d, n) => { const x = new Date(d); x.setFullYear(x.getFullYear() + n); if (x.getDate() !== d.getDate()) x.setDate(0); return x; };
+  /** The same weekday n years later (or earlier): schools move a yearly job to the same day of the week, not the same date. */
+  function toYear(d, n) {
+    const x = shiftYear(d, n);
+    return n ? new Date(x.getFullYear(), x.getMonth(), x.getDate() + ((d.getDay() - x.getDay() + 10) % 7) - 3) : x;
+  }
   const todayLong = () => { const d = today(); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAY[d.getDay()]})`; };
 
   /** First start and last end of a record, and how many days it took. */
@@ -78,10 +85,11 @@
   const pastRecord = (taskId, before = thisYear()) => recordsOf(taskId).find((r) => r.year < before) || null;
 
   async function loadAll() {
-    const [cfg, tasks, recs] = await Promise.all([api('/api/config'), api('/api/tasks'), api('/api/records')]);
+    const [cfg, tasks, recs, evs] = await Promise.all([api('/api/config'), api('/api/tasks'), api('/api/records'), api('/api/events')]);
     state.cfg = cfg;
     setTasks(tasks.tasks);
     state.records = recs.records;
+    state.events = evs.events;
   }
   function setTasks(list) {
     state.tasks = WT.sortTasks(list);
@@ -92,6 +100,9 @@
   }
   async function loadRecords() {
     state.records = (await api('/api/records')).records;
+  }
+  async function loadEvents() {
+    state.events = (await api('/api/events')).events;
   }
   function putRecord(rec) {
     const i = state.records.findIndex((r) => r.taskId === rec.taskId && r.year === rec.year);
@@ -112,6 +123,23 @@
       throw e;
     }
   }
+  /** Mark a step done today; the next open step starts there. True when no step is left. */
+  function finishStep(r, i) {
+    const s = r.steps[i];
+    s.done = true;
+    if (!s.end) s.end = todayYmd();
+    if (!s.start) s.start = (i > 0 && r.steps[i - 1].end) || s.end;
+    if (s.start > s.end) s.start = s.end;
+    const n = r.steps.findIndex((x) => !x.done);
+    if (n >= 0 && !r.steps[n].start) r.steps[n].start = s.end;
+    return n < 0;
+  }
+  function reopenStep(r, i) {
+    r.steps[i].done = false;
+    r.steps[i].end = '';
+    r.done = false;
+  }
+
   /* ---------- top bar ---------- */
 
   let savedTimer = null;
@@ -143,7 +171,7 @@
     const past = pastRecord(id);
     const ps = past && recSpan({ ...past, done: true });
     if (ps && ps.start) {
-      const start = shiftYear(WT.parseYmd(ps.start), thisYear() - past.year);
+      const start = toYear(WT.parseYmd(ps.start), thisYear() - past.year);
       const diff = Math.round((start - today()) / DAY);
       if (diff < -14 || diff > 30) return null;
       const yr = past.year === thisYear() - 1 ? '작년' : `${past.year}년`;
@@ -315,21 +343,13 @@
       const all = next < 0;
 
       function complete(i) {
-        const s = r.steps[i];
-        s.done = true;
-        if (!s.end) s.end = todayYmd();
-        if (!s.start) s.start = (i > 0 && r.steps[i - 1].end) || s.end;
-        if (s.start > s.end) s.start = s.end;
-        const n = r.steps.findIndex((x) => !x.done);
-        if (n >= 0 && !r.steps[n].start) r.steps[n].start = s.end;
+        const last = finishStep(r, i);
         if (open === i) open = -1;
-        if (n < 0 && !r.done) wrapOpen = true;
+        if (last && !r.done) wrapOpen = true;
         commit(r);
       }
       function undo(i) {
-        r.steps[i].done = false;
-        r.steps[i].end = '';
-        r.done = false;
+        reopenStep(r, i);
         commit(r);
       }
 
@@ -641,8 +661,8 @@
       const ps = recSpan({ ...past, done: true });
       if (ps.start) {
         const sh = y - past.year;
-        const a = shiftYear(WT.parseYmd(ps.start), sh);
-        const b = shiftYear(WT.parseYmd(ps.end || ps.start), sh);
+        const a = toYear(WT.parseYmd(ps.start), sh);
+        const b = new Date(Math.max(a, toYear(WT.parseYmd(ps.end || ps.start), sh)));
         pastSpan = { a, b: addDays(b, 1), year: past.year, start: ps.start, end: ps.end, days: ps.days };
         out.past = pastSpan;
       }
@@ -659,18 +679,18 @@
         if (s.done) {
           a = a || b || cursor; b = b || a;
           if (!a) return;
-          out.segs.push({ kind: going ? 'done' : 'fin', a, b: addDays(b, 1), name: s.name, title: `${s.name} · 끝냄` });
+          out.segs.push({ kind: going ? 'done' : 'fin', a, b: addDays(b, 1), i, name: s.name, title: `${s.name} · 끝냄` });
           cursor = addDays(b, 1);
         } else if (a) {
           const end = b || (proj ? new Date(Math.max(t0, addDays(a, est - 1))) : a);
           const stop = addDays(end, 1);
           const split = proj ? Math.min(1, Math.max(0, (addDays(t0, 1) - a) / (stop - a))) : 1;
-          out.segs.push({ kind: 'going', a, b: stop, split, name: s.name, title: `${s.name} · 하는 중` });
+          out.segs.push({ kind: 'going', a, b: stop, split, i, name: s.name, title: `${s.name} · 하는 중` });
           cursor = stop;
         } else if (proj) {
           a = cursor && cursor > t0 ? cursor : addDays(t0, 1);
           const stop = addDays(a, est);
-          out.segs.push({ kind: 'left', a, b: stop, name: s.name, title: `${s.name} · 남음(예상)` });
+          out.segs.push({ kind: 'left', a, b: stop, i, name: s.name, title: `${s.name} · 남음(예상)` });
           cursor = stop;
         }
       });
@@ -725,7 +745,7 @@
     const todayIn = t0 >= yearStart && t0 < yearEnd;
     const focus = todayIn ? t0 : yearStart;
     const inTerm2 = focus >= term2;
-    let range = lsGet(LS_RANGE, 'year');
+    let range = lsGet(LS_RANGE, 'month');
     if (!['year', 'term', 'two'].includes(range)) range = 'year';
     let S = yearStart;
     let E = yearEnd;
@@ -752,6 +772,7 @@
         h('h1', {}, `${y}학년도`),
         h('a', { class: 'icon-btn noprint', href: route(y + 1, showAll), 'aria-label': `${y + 1}학년도` }, WT.icon('right', 18))),
       h('div', { class: 'seg noprint', role: 'group', 'aria-label': '보는 범위' },
+        seg('한 달', false, () => { lsSet(LS_RANGE, 'month'); location.hash = '#/month'; }),
         seg('1년', range === 'year', () => setRange('year')),
         seg(inTerm2 ? '2학기' : '1학기', range === 'term', () => setRange('term')),
         seg('두 달', range === 'two', () => setRange('two'))),
@@ -886,10 +907,390 @@
         h('li', {}, h('span', { class: 'tl-key done' }), '끝낸 단계'),
         h('li', {}, h('span', { class: 'tl-key left' }), '남은 단계(지난 기록 기준 예상)'),
         h('li', {}, h('span', { class: 'tl-key hatch' }), '아직 시작 안 함'),
-        h('li', {}, h('span', { class: 'tl-key past' }), '지난 기록(같은 날짜로 옮김)'),
+        h('li', {}, h('span', { class: 'tl-key past' }), '지난 기록(같은 요일로 옮김)'),
         h('li', { class: 'tl-legend-hint' }, '막대를 누르면 업무 페이지로 갑니다')));
     // Step names in the two-month view: hide the ones that do not fit.
     if (split) requestAnimationFrame(() => { for (const el of chart.querySelectorAll('.tl-seg')) if (el.scrollWidth > el.clientWidth + 1) el.textContent = ''; });
+  }
+
+  /* ---------- 달력(한 달) ---------- */
+
+  const LS_HIDDEN = 'wt.cal.hidden';
+  const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
+  const PIECES = 8; // colours .pc-0 … .pc-7 in style.css
+  const BUDDY = '<svg viewBox="0 0 92 104" aria-hidden="true"><path d="M10 50a36 36 0 0 1 72 0v36a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14z" fill="#ff4b33"/><path d="M58 17a36 36 0 0 1 24 33v36a14 14 0 0 1-14 14H52c10-20 14-55 6-83z" fill="#dd3520"/><circle cx="31" cy="50" r="17" fill="#fff" stroke="#1c1a14" stroke-width="5"/><circle cx="63" cy="50" r="17" fill="#fff" stroke="#1c1a14" stroke-width="5"/><circle cx="36" cy="51" r="7" fill="#1c1a14"/><circle cx="68" cy="51" r="7" fill="#1c1a14"/><path d="M41 78q6 6 12 0" stroke="#1c1a14" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
+  // Lunar holidays of each year: 설날, 부처님오신날, 추석.
+  const LUNAR = {
+    2024: ['02-10', '05-15', '09-17'], 2025: ['01-29', '05-05', '10-06'], 2026: ['02-17', '05-24', '09-25'], 2027: ['02-07', '05-13', '09-15'],
+    2028: ['01-27', '05-02', '10-03'], 2029: ['02-13', '05-20', '09-22'], 2030: ['02-03', '05-09', '09-12'],
+  };
+  const holidayCache = new Map();
+  /** Public holidays of a year with their substitute days: 'YYYY-MM-DD' -> name. */
+  function holidays(y) {
+    if (holidayCache.has(y)) return holidayCache.get(y);
+    const list = []; // [date, name, when a substitute day follows: '' never, 'w' on any weekend, 's' on a Sunday]
+    const on = (md2, name, rule) => list.push([WT.parseYmd(`${y}-${md2}`), name, rule]);
+    on('01-01', '새해 첫날', ''); on('03-01', '삼일절', 'w'); on('05-05', '어린이날', 'w'); on('06-06', '현충일', '');
+    on('08-15', '광복절', 'w'); on('10-03', '개천절', 'w'); on('10-09', '한글날', 'w'); on('12-25', '성탄절', 'w');
+    if (y >= 2026) { on('05-01', '노동절', 'w'); on('07-17', '제헌절', 'w'); }
+    if (LUNAR[y]) {
+      const [seol, buddha, chu] = LUNAR[y];
+      on(buddha, '부처님오신날', 'w');
+      for (const [d, name] of [[seol, '설'], [chu, '추석']]) {
+        const mid = WT.parseYmd(`${y}-${d}`);
+        for (const k of [-1, 0, 1]) list.push([addDays(mid, k), k ? `${name} 연휴` : name === '설' ? '설날' : name, 's']);
+      }
+    }
+    list.sort((p, q) => p[0] - q[0]);
+    const map = new Map();
+    const extra = [];
+    for (const [d, name, rule] of list) {
+      const key = WT.ymd(d);
+      const wd = d.getDay();
+      if (rule && (map.has(key) || wd === 0 || (rule === 'w' && wd === 6))) extra.push(d);
+      map.set(key, map.has(key) ? `${map.get(key)} · ${name}` : name);
+    }
+    for (const d of extra) {
+      let x = addDays(d, 1);
+      while (x.getDay() === 0 || x.getDay() === 6 || map.has(WT.ymd(x))) x = addDays(x, 1);
+      map.set(WT.ymd(x), '대체공휴일');
+    }
+    holidayCache.set(y, map);
+    return map;
+  }
+
+  /**
+   * The dated steps of a task in the given school years. kind: done, now (under way), left (this year's record, date guessed),
+   * plan (no record yet: the older record's steps on the same weekdays).
+   */
+  function calPieces(id, years) {
+    const out = [];
+    for (const y of years) {
+      const segs = tlRow(id, y).segs.filter((s) => s.kind !== 'hatch');
+      const past = pastRecord(id, y);
+      if (segs.length) {
+        for (const s of segs) out.push({ id, y, i: s.i, name: s.name, a: s.a, b: addDays(s.b, -1), kind: s.kind === 'left' ? 'left' : s.kind === 'going' ? 'now' : 'done' });
+      } else if (past && y >= thisYear()) {
+        past.steps.forEach((s, i) => {
+          if (!s.start && !s.end) return;
+          const a = toYear(WT.parseYmd(s.start || s.end), y - past.year);
+          out.push({ id, y, i, name: s.name, a, b: new Date(Math.max(a, toYear(WT.parseYmd(s.end || s.start), y - past.year))), kind: 'plan' });
+        });
+      }
+    }
+    return out;
+  }
+  const KIND = { done: '끝냄', now: '하는 중', left: '예상', plan: '작년 기록으로 짐작' };
+  const spanD = (a, b) => span(WT.ymd(a), WT.ymd(b));
+
+  let calSel = null;                 // the step in the side card: {id, y, i}
+  let calSeen = { month: '', weeks: new Set() }; // cleared weeks already shown, so only a new stamp moves
+
+  function screenMonth(param, { drop = '', focus = '' } = {}) {
+    renderTop('year');
+    const m0 = /^(\d{4})-(\d{2})$/.exec(param || '');
+    const t0 = today();
+    const first = m0 && Number(m0[2]) >= 1 && Number(m0[2]) <= 12 ? new Date(Number(m0[1]), Number(m0[2]) - 1, 1) : new Date(t0.getFullYear(), t0.getMonth(), 1);
+    const Y = first.getFullYear();
+    const M = first.getMonth();
+    const last = new Date(Y, M + 1, 0);
+    const key = WT.ymd(first).slice(0, 7);
+    const route = (n) => `#/month/${WT.ymd(new Date(Y, M + n, 1)).slice(0, 7)}`;
+    const redraw = (opts) => { clear(view); screenMonth(key, opts); };
+    const from = addDays(first, -((first.getDay() + 6) % 7));
+    const to = addDays(last, (7 - last.getDay()) % 7);
+    const years = [...new Set([WT.schoolYearOf(from), WT.schoolYearOf(to)])];
+    const ids = mine();
+    const hidden = new Set(lsGet(LS_HIDDEN, []));
+    const color = (id) => `pc-${ids.indexOf(id) % PIECES}`;
+
+    const all = ids.flatMap((id) => calPieces(id, years)).filter((p) => p.a <= to && p.b >= from);
+    const shown = all.filter((p) => !hidden.has(p.id)).sort((p, q) => p.a - q.a || q.b - p.b);
+    const events = state.events.map((e) => ({ ev: e, name: e.name, a: WT.parseYmd(e.start), b: WT.parseYmd(e.end) }))
+      .filter((e) => e.a <= to && e.b >= from).sort((p, q) => p.a - q.a || q.b - p.b);
+    const same = (p) => calSel && p.id === calSel.id && p.y === calSel.y && p.i === calSel.i;
+    if (!shown.some(same)) {
+      const inMonth = shown.filter((p) => p.a <= last && p.b >= first);
+      const p = inMonth.find((x) => x.kind === 'now') || inMonth.find((x) => x.kind !== 'done' && x.b >= t0) || inMonth[inMonth.length - 1];
+      calSel = p ? { id: p.id, y: p.y, i: p.i } : null;
+    }
+    const pick = (p) => { calSel = { id: p.id, y: p.y, i: p.i }; redraw({ focus: `p-${p.id}-${p.y}-${p.i}` }); const card = view.querySelector('.cal-card'); if (card && window.innerWidth <= 1040) card.scrollIntoView({ block: 'nearest' }); };
+    const pieceAttrs = (p) => ({ type: 'button', 'data-key': `p-${p.id}-${p.y}-${p.i}`, 'aria-pressed': String(!!same(p)), onclick: () => pick(p), title: `${taskName(p.id)} · ${p.name}`, 'aria-label': `${taskName(p.id)} ${p.name}, ${spanD(p.a, p.b)}, ${KIND[p.kind]}` });
+
+    const box = h('section', { class: 'wrap year cal' });
+    append(view, box);
+    append(box, h('div', { class: 'tl-hd noprint' },
+      h('div', { class: 'seg', role: 'group', 'aria-label': '보는 범위' },
+        h('button', { type: 'button', 'aria-pressed': 'true' }, '한 달'),
+        h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { lsSet(LS_RANGE, 'year'); location.hash = `#/year/${WT.schoolYearOf(first)}`; } }, '1년')),
+      h('span', { class: 'sp' }),
+      h('button', { type: 'button', class: 'btn', onclick: () => eventDialog(null, key === todayYmd().slice(0, 7) ? todayYmd() : WT.ymd(first)) }, '학교 일정 넣기'),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': '출력', onclick: () => window.print() }, WT.icon('print', 18)),
+      h('button', { type: 'button', class: 'btn btn-p', onclick: () => taskDialog(null) }, WT.icon('plus', 15), '업무 추가')));
+
+    /* side: month, my tasks, the chosen step */
+    const side = h('aside', { class: 'cal-side' });
+    append(side, h('div', { class: 'cal-mon' },
+      h('div', {}, h('span', { class: 'cal-yr' }, `${Y}년`), h('h1', {}, `${M + 1}월`)),
+      h('a', { class: 'cal-ar noprint', href: route(-1), 'aria-label': '이전 달' }, WT.icon('left', 20)),
+      h('a', { class: 'cal-ar noprint', href: route(1), 'aria-label': '다음 달' }, WT.icon('right', 20))));
+    if (key !== todayYmd().slice(0, 7)) append(side, h('a', { class: 'link small noprint', href: '#/month' }, '이번 달로'));
+    if (!ids.length) {
+      append(side, h('div', { class: 'cal-card' }, h('p', {}, '맡은 업무를 고르면 달력에 단계가 놓입니다.'), h('a', { class: 'btn btn-p btn-big', href: '#/all' }, '맡은 업무 고르기')));
+    } else {
+      const has = ids.filter((id) => all.some((p) => p.id === id));
+      const rest = ids.filter((id) => !has.includes(id));
+      append(side, h('div', { class: 'cal-picks noprint' },
+        h('p', { class: 'cal-tip' }, has.length ? '업무를 누르면 달력에 놓이거나 빠져요' : '이 달에 날짜가 있는 내 업무가 없어요'),
+        has.map((id) => {
+          const on = !hidden.has(id);
+          return h('button', { type: 'button', class: `cal-pick ${color(id)}`, 'data-key': `t-${id}`, 'aria-pressed': String(on), onclick: () => {
+            if (on) hidden.add(id); else hidden.delete(id);
+            lsSet(LS_HIDDEN, [...hidden]);
+            redraw({ drop: on ? '' : id, focus: `t-${id}` });
+          } }, h('span', { class: 'cal-dot', 'aria-hidden': 'true' }, on ? '✓' : '+'), h('span', { class: 'cal-pick-n' }, taskName(id)));
+        }),
+        rest.length > 0 && h('details', { class: 'cal-rest' }, h('summary', {}, `이 달에 없는 내 업무 ${rest.length}개`),
+          rest.map((id) => h('a', { href: `#/task/${id}` }, taskName(id), h('span', {}, recordsOf(id).length ? '' : `날짜 기록 없음 · 보통 ${WT.periodText(state.byId.get(id))}`)))),
+        h('a', { class: 'link small', href: '#/all' }, '내 업무 넣고 빼기')));
+      const p = shown.find(same);
+      if (p) append(side, stepCard(p));
+    }
+
+    function stepCard(p) {
+      const r = recordOf(p.id, p.y);
+      const past = pastRecord(p.id, p.y);
+      const ps = past && past.steps.find((s) => s.name === p.name);
+      const n = r ? r.steps.length : past.steps.length;
+      const mark = async (on) => {
+        const copy = JSON.parse(JSON.stringify(recordOf(p.id, p.y)));
+        if (on) finishStep(copy, p.i); else reopenStep(copy, p.i);
+        try { await saveRecord(copy); } catch (e) { WT.banner(e.message, 'error'); return; }
+        redraw({ focus: 'go' });
+      };
+      const allDone = r && !r.done && r.steps.every((s) => s.done);
+      let act = null;
+      if (p.y === thisYear()) {
+        if (!r) act = h('button', { type: 'button', class: 'cal-go', 'data-key': 'go', onclick: () => startRecord(p.id) }, '올해 기록 시작');
+        else if (p.kind === 'done') act = h('button', { type: 'button', class: 'cal-go undo', 'data-key': 'go', onclick: () => mark(false) }, '끝냄 취소');
+        else act = h('button', { type: 'button', class: 'cal-go', 'data-key': 'go', onclick: () => mark(true) }, '끝냄');
+      }
+      return h('section', { class: 'cal-card noprint', 'aria-label': '고른 단계' },
+        h('p', { class: 'cal-card-t' }, `${taskName(p.id)} · ${p.i + 1} / ${n}`),
+        h('h2', {}, p.name),
+        h('p', { class: 'cal-card-d' }, spanD(p.a, p.b), h('span', {}, KIND[p.kind])),
+        ps && (ps.start || ps.end) && p.kind !== 'plan' && h('p', { class: 'cal-card-p' }, `${past.year === p.y - 1 ? '작년' : `${past.year}년`} ${span(ps.start, ps.end)}`),
+        ps && p.kind === 'plan' && h('p', { class: 'cal-card-p' }, `${past.year === p.y - 1 ? '작년' : `${past.year}년`} ${span(ps.start, ps.end)}을(를) 같은 요일로 옮겼어요`),
+        ps && ps.memo && h('p', { class: 'cal-card-p' }, `“${ps.memo}”`),
+        act,
+        h('a', { class: 'link small', href: `#/task/${p.id}${p.y !== thisYear() && r ? `/0/${p.y}` : ''}` }, allDone ? '모두 끝냈어요. 남길 말 적기' : '업무 페이지 열기'));
+    }
+
+    /* the board */
+    const board = h('div', { class: 'cal-board' }, h('div', { class: 'cal-heads', 'aria-hidden': 'true' }, WEEK.map((w, i) => h('span', { class: i > 4 ? 'off' : '' }, w))));
+    const fresh = calSeen.month !== key;
+    const cleared = new Set();
+    for (let w0 = from; w0 <= to; w0 = addDays(w0, 7)) {
+      const w1 = addDays(w0, 6);
+      const lanes = [];
+      const place = (x) => {
+        if (x.a > w1 || x.b < w0) return null;
+        const A = Math.max(0, dayDiff(w0, x.a));
+        const B = Math.min(6, dayDiff(w0, x.b));
+        let n = 0;
+        while (lanes[n] && lanes[n].some((r) => A <= r[1] && B >= r[0])) n++;
+        (lanes[n] = lanes[n] || []).push([A, B]);
+        return `grid-column:${A + 1} / ${B + 2};grid-row:${n + 2}`;
+      };
+      const mineIn = shown.filter((p) => p.a <= w1 && p.b >= w0);
+      const bars = [
+        ...mineIn.map((p) => h('button', { class: `cal-bar ${color(p.id)} ${p.kind}${p.id === drop ? ' drop' : ''}`, style: place(p), ...pieceAttrs(p) }, `${p.kind === 'done' ? '✓ ' : ''}${p.name}`)),
+        ...events.filter((e) => e.a <= w1 && e.b >= w0).map((e) => h('button', { type: 'button', class: 'cal-bar school', style: place(e), title: `학교 일정 · ${e.name}`, 'aria-label': `학교 일정 ${e.name}, ${spanD(e.a, e.b)}`, onclick: () => eventDialog(e.ev) }, e.name)),
+      ];
+      const wk = WT.ymd(w0);
+      const clearWeek = mineIn.length > 0 && mineIn.every((p) => p.kind === 'done');
+      if (clearWeek) cleared.add(wk);
+      append(board, h('div', { class: 'cal-week', style: `--l:${Math.max(3, lanes.length)}` },
+        WEEK.map((w, i) => {
+          const d = addDays(w0, i);
+          const ho = holidays(d.getFullYear()).get(WT.ymd(d));
+          const isToday = +d === +t0;
+          const cls = ['cal-day', (d.getMonth() !== M) && 'out', (i > 4 || ho) && 'off', isToday && 'today'].filter(Boolean).join(' ');
+          return h('div', { class: cls, style: `grid-column:${i + 1}` },
+            h('span', { class: `cal-num${ho ? ' red' : ''}` }, String(d.getDate())),
+            isToday && h('span', { class: 'sr' }, '오늘'),
+            ho && h('span', { class: 'cal-ho', title: ho }, ho),
+            i === 6 && clearWeek && h('span', { class: `cal-stamp${!fresh && !calSeen.weeks.has(wk) ? ' new' : ''}` }, '클리어'),
+            !isToday && !clearWeek && h('button', { type: 'button', class: 'cal-plus noprint', tabindex: '-1', 'aria-label': `${mdOf(d)} 학교 일정 넣기`, title: '학교 일정 넣기', onclick: () => eventDialog(null, WT.ymd(d)) }, '+'),
+            isToday && buddy());
+        }), bars));
+    }
+    append(board, h('p', { class: 'cal-legend' }, h('span', {}, h('i'), '할 일'), h('span', {}, h('i', { class: 'k-plan' }), '지난 기록으로 날짜를 짐작'), h('span', {}, h('i', { class: 'k-done' }), '끝냄'), h('span', {}, h('i', { class: 'k-school' }), '학교 일정')));
+    calSeen = { month: key, weeks: cleared };
+
+    /* phone: the same steps and events as a list */
+    const list = h('div', { class: 'cal-list' });
+    const rows = [...shown.map((p) => ({ p, a: p.a, b: p.b })), ...events.map((e) => ({ e, a: e.a, b: e.b }))].filter((x) => x.a <= last && x.b >= first).sort((x, y2) => x.a - y2.a || x.b - y2.b);
+    if (!rows.length) append(list, h('p', { class: 'muted' }, '이 달에 적힌 일정이 없어요.'));
+    for (const { p, e, a, b } of rows) {
+      const inner = [h('span', { class: 'cal-li-d' }, spanD(a, b)), h('b', {}, `${p && p.kind === 'done' ? '✓ ' : ''}${p ? p.name : e.name}`), h('span', { class: 'cal-li-t' }, p ? taskName(p.id) : '학교 일정')];
+      append(list, p ? h('button', { class: `cal-li ${color(p.id)} ${p.kind}`, ...pieceAttrs(p) }, inner) : h('button', { type: 'button', class: 'cal-li school', onclick: () => eventDialog(e.ev) }, inner));
+    }
+
+    append(box, h('div', { class: 'cal-body' }, side, board, list));
+    if (focus) {
+      const el = [...view.querySelectorAll(`[data-key="${focus}"]`)].find((x) => x.offsetParent);
+      if (el) el.focus({ preventScroll: true });
+    }
+  }
+  function buddy() {
+    const el = h('span', { class: 'cal-me' });
+    el.innerHTML = BUDDY; // a fixed drawing, no data in it
+    return el;
+  }
+
+  /* ---------- 학교 일정 ---------- */
+
+  const reMonth = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+
+  /** Add a school event (or many, pasted from the school's calendar sheet), or edit and delete one. */
+  function eventDialog(ev, date = '') {
+    const dlg = h('dialog', { class: 'dialog', 'aria-label': ev ? '학교 일정 고치기' : '학교 일정 넣기' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const name = h('input', { class: 'input', maxlength: '100', value: ev ? ev.name : '', placeholder: '예: 겨울방학식' });
+    const st = h('input', { class: 'input', type: 'date', value: ev ? ev.start : date });
+    const en = h('input', { class: 'input', type: 'date', value: ev ? ev.end : date });
+    const err = h('p', { class: 'err', role: 'alert' });
+    st.addEventListener('change', () => { if (!en.value || en.value < st.value) en.value = st.value; });
+    const send = async (f) => { err.textContent = ''; try { state.events = (await f()).events; close(); showSaved(); reMonth(); } catch (e) { err.textContent = e.message; } };
+    const save = () => {
+      const event = { name: name.value.trim(), start: st.value, end: en.value };
+      return send(() => (ev ? api(`/api/events/${ev.id}`, { method: 'PUT', body: { event, by: myName() } }) : api('/api/events', { method: 'POST', body: { events: [event], by: myName() } })));
+    };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) save(); });
+    append(dlg, h('h2', {}, ev ? '학교 일정 고치기' : '학교 일정 넣기'),
+      h('p', { class: 'meta' }, '학교 일정은 모든 선생님의 달력에 회색으로 보입니다.'),
+      h('label', { class: 'field' }, '일정 이름', name),
+      h('div', { class: 'two' }, h('label', { class: 'field' }, '시작', st), h('span', {}, '–'), h('label', { class: 'field' }, '끝', en)),
+      err,
+      !ev && h('button', { type: 'button', class: 'link small', onclick: () => { close(); pasteDialog(date); } }, '학교 일정표(시트)를 복사해서 한꺼번에 넣기'),
+      h('div', { class: 'dialog-actions' },
+        ev && h('button', { type: 'button', class: 'btn btn-danger', onclick: async () => {
+          if (await WT.askConfirm(`'${ev.name}' 일정을 지울까요? 모든 선생님의 달력에서 사라집니다.`, { ok: '지우기', danger: true })) send(() => api(`/api/events/${ev.id}?${byQ().slice(1)}`, { method: 'DELETE' }));
+        } }, '지우기'),
+        h('button', { type: 'button', class: 'btn', onclick: close }, '취소'),
+        h('button', { type: 'button', class: 'btn btn-p', onclick: save }, ev ? '저장' : '넣기')));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    name.focus();
+  }
+
+  /** Cells copied from a sheet: tab between cells, quotes around cells that hold line breaks. */
+  function parseTsv(text) {
+    const rows = [[]];
+    const re = /(?:"((?:[^"]|"")*)"|([^\t\n]*))(\t|\n|$)/gy;
+    const s = String(text).replace(/\r\n?/g, '\n');
+    while (re.lastIndex < s.length) {
+      const m = re.exec(s);
+      if (!m) break;
+      rows[rows.length - 1].push((m[1] !== undefined ? m[1].replace(/""/g, '"') : m[2]).replace(/\s+/g, ' ').trim());
+      if (m[3] === '\n') rows.push([]);
+    }
+    return rows;
+  }
+  /**
+   * School events in a copied month of the school's sheet: a row of day numbers (Monday to Sunday), then rows of events below them.
+   * The same words on neighbouring days of one row become one event.
+   */
+  function sheetEvents(text, year, month) {
+    const rows = parseTsv(text);
+    const max = new Date(year, month, 0).getDate();
+    let c0 = -1;
+    for (const r of rows) { const i = r.findIndex((v, k) => WEEK.every((w, j) => (r[k + j] || '') === w)); if (i >= 0) { c0 = i; break; } }
+    const dayOf = (v) => { const m = /^(\d{1,2})일?(?:\s*\((.+)\))?$/.exec(v || ''); return m && Number(m[1]) >= 1 && Number(m[1]) <= 31 ? { d: Number(m[1]), note: m[2] || '' } : null; };
+    /** A week row: every filled cell of the seven is a day number. Days of the next or last month (another weekday) are left out. */
+    const weekAt = (r, c) => {
+      const got = WEEK.map((_, j) => ({ v: r[c + j] || '', j })).filter((x) => x.v);
+      if (!got.length) return null;
+      const days = Array(7).fill(null);
+      for (const { v, j } of got) {
+        const x = dayOf(v);
+        if (!x) return null;
+        if (x.d <= max && (new Date(year, month - 1, x.d).getDay() + 6) % 7 === j) days[j] = x;
+      }
+      return days.some(Boolean) ? days : null;
+    };
+    if (c0 < 0) for (const r of rows) { for (let c = 0; c < r.length && c0 < 0; c++) { const w = weekAt(r, c); if (w && w.filter(Boolean).length > 1) c0 = c; } if (c0 >= 0) break; }
+    if (c0 < 0) return [];
+    const out = [];
+    const day = (d) => WT.ymd(new Date(year, month - 1, d));
+    const add = (name, a, b) => { if (name && name.length <= 100 && !(a === b && holidays(year).has(day(a)) && /휴일|연휴|절$|설날|추석|현충일|한글날|어린이날|성탄|부처님/.test(name))) out.push({ name, start: day(a), end: day(b) }); };
+    let days = null;
+    for (const r of rows) {
+      const w = weekAt(r, c0);
+      if (w) { days = w; for (const x of w) if (x && x.note) add(x.note, x.d, x.d); continue; }
+      if (!days) continue;
+      for (let j = 0; j < 7; j++) {
+        const v = r[c0 + j];
+        if (!v || !days[j]) continue;
+        let k = j;
+        while (k < 6 && r[c0 + k + 1] === v && days[k + 1]) k++;
+        add(v, days[j].d, days[k].d);
+        j = k;
+      }
+    }
+    return out;
+  }
+
+  function pasteDialog(date) {
+    const dlg = h('dialog', { class: 'dialog dialog-wide', 'aria-label': '일정표 붙여 넣기' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const mon = h('input', { class: 'input', type: 'month', value: (date || todayYmd()).slice(0, 7), 'aria-label': '몇 월 일정인가요?' });
+    const ta = h('textarea', { class: 'ta', rows: '5', placeholder: '여기에 붙여 넣기(Ctrl+V)', 'aria-label': '붙여 넣는 칸' });
+    const out = h('div');
+    const err = h('p', { class: 'err', role: 'alert' });
+    const go = h('button', { type: 'button', class: 'btn btn-p', disabled: true }, '넣기');
+    let items = [];
+    const paint = () => { const n = items.filter((x) => x.on).length; go.disabled = !n; go.textContent = n ? `${n}개 넣기` : '넣기'; };
+    const read = () => {
+      const m = /^(\d{4})-(\d{2})$/.exec(mon.value);
+      clear(out);
+      items = [];
+      if (m && ta.value.trim()) {
+        const had = new Set(state.events.map((e) => `${e.name}|${e.start}|${e.end}`));
+        items = sheetEvents(ta.value, Number(m[1]), Number(m[2])).filter((e) => !had.has(`${e.name}|${e.start}|${e.end}`)).map((e) => ({ ...e, on: true }));
+        append(out, items.length
+          ? [h('p', { class: 'field' }, '넣을 일정을 확인하세요. 필요 없는 것은 체크를 풀면 됩니다.'), h('ul', { class: 'cal-paste' }, items.map((x) => {
+            const ck = h('input', { type: 'checkbox', checked: true });
+            ck.addEventListener('change', () => { x.on = ck.checked; paint(); });
+            return h('li', {}, h('label', {}, ck, h('span', { class: 'cal-li-d' }, span(x.start, x.end)), h('span', {}, x.name)));
+          }))]
+          : h('p', { class: 'warn' }, `${Number(m[2])}월의 새 일정을 찾지 못했습니다. 달이 맞는지, ‘월 화 수 목 금 토 일’ 줄부터 복사했는지 확인해 주세요.`));
+      }
+      paint();
+    };
+    ta.addEventListener('input', read);
+    mon.addEventListener('change', read);
+    go.addEventListener('click', async () => {
+      err.textContent = '';
+      try {
+        const r = await api('/api/events', { method: 'POST', body: { events: items.filter((x) => x.on).map(({ name, start, end }) => ({ name, start, end })), by: myName() } });
+        state.events = r.events;
+        const to = `#/month/${mon.value}`;
+        close();
+        if (location.hash === to) reMonth(); else location.hash = to;
+        showSaved();
+      } catch (e) { err.textContent = e.message; }
+    });
+    append(dlg, h('h2', {}, '일정표 붙여 넣기'),
+      h('p', { class: 'meta' }, '구글 시트나 엑셀의 달력에서 ‘월 화 수 목 금 토 일’ 줄부터 끝까지 끌어 복사(Ctrl+C)한 뒤 붙여 넣으세요. 한 달씩 넣습니다.'),
+      h('label', { class: 'field' }, '몇 월 일정인가요?', mon), ta, out, err,
+      h('div', { class: 'dialog-actions' }, h('button', { type: 'button', class: 'btn', onclick: close }, '취소'), go));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    ta.focus();
   }
 
   /* ---------- 전체 업무 ---------- */
@@ -1164,6 +1565,7 @@
     const moved = oldRoute(screen, a, b);
     if (moved) { location.replace(moved); return; }
     if (screen === 'task') return screenTask(decodeURIComponent(a || ''), Number(b) || 0, Number(c) || 0);
+    if (screen === 'month' || (screen === 'year' && !a && lsGet(LS_RANGE, 'month') === 'month')) return screenMonth(screen === 'month' ? a : '');
     if (screen === 'year') return screenYear(Number(a) || 0, b === 'all');
     if (screen === 'all') return screenAll();
     return screenHome();
@@ -1171,7 +1573,7 @@
 
   window.addEventListener('hashchange', async () => {
     WT.banner('');
-    try { await loadRecords(); } catch (e) { WT.banner(e.message, 'error'); }
+    try { await Promise.all([loadRecords(), loadEvents()]); } catch (e) { WT.banner(e.message, 'error'); }
     render();
   });
 
